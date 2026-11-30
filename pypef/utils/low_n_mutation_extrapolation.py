@@ -52,7 +52,16 @@ def plot_low_n(
         np.array(avg_spearmanr) - np.array(stddev_spearmanr),
         alpha=0.5
     )
-    plt.ylim(0, max(np.array(avg_spearmanr) * 1.1 + np.array(stddev_spearmanr)))
+
+    upper = np.asarray(avg_spearmanr, dtype=float) * 1.1 + np.asarray(stddev_spearmanr, dtype=float)
+    upper_finite = upper[np.isfinite(upper)]
+    if upper_finite.size:
+        plt.ylim(0, float(np.max(upper_finite)))
+    else:
+        logger.warning(
+            'No finite Spearman value over all train sizes: leaving the y axis to matplotlib. '
+            'Check whether the predictions are constant (too few training variants?).'
+        )
     plt.xlabel('Train sizes')
     plt.ylabel(r"Spearman's $\rho$")
 
@@ -132,8 +141,28 @@ def low_n(
                 # Best CV params: best_params = regressor.best_params_
                 y_pred = regressor.predict(x_test)
                 spearmanr_nruns.append(spearmanr(y_test, y_pred)[0])
-        avg_spearmanr.append(np.mean(spearmanr_nruns))
-        stddev_spearmanr.append(np.std(spearmanr_nruns, ddof=1))
+        # A run whose predictions are constant gives spearmanr = NaN (scipy's ConstantInputWarning),
+        # which plain np.mean/np.std would propagate into the whole train size -- one degenerate
+        # sample out of n_runs blanked the point (and used to raise "Axis limits cannot be NaN or
+        # Inf" in plot_low_n when it was the first/smallest train size). Aggregate over the runs
+        # that produced a defined correlation instead, and say how many were dropped.
+        rhos = np.asarray(spearmanr_nruns, dtype=float)
+        n_finite = int(np.count_nonzero(np.isfinite(rhos)))
+        if n_finite < len(rhos):
+            logger.warning(
+                f'Train size {int(size)}: {len(rhos) - n_finite} of {len(rhos)} runs gave an '
+                f'undefined Spearman correlation (constant predictions) and are excluded from '
+                f'the mean/standard deviation.'
+            )
+        if n_finite == 0:
+            avg_spearmanr.append(np.nan)
+            stddev_spearmanr.append(np.nan)
+        else:
+            avg_spearmanr.append(float(np.nanmean(rhos)))
+            # ddof=1 is undefined for a single remaining run -> 0.0 instead of NaN
+            stddev_spearmanr.append(
+                float(np.nanstd(rhos, ddof=1)) if n_finite > 1 else 0.0
+            )
 
     plot_low_n(
         train_sizes,
@@ -364,7 +393,8 @@ def plot_extrapolation(
     logger.info('Plotting...')
     test_lvls, spearman_rhos, label_infos = [], [], []
     for test_lvl, result_dict in extrapolation_data.items():
-        if result_dict['spearman_rho'] is np.nan:
+        rho = result_dict['spearman_rho']
+        if rho is None or not np.isfinite(rho):
             continue
         test_lvls.append(test_lvl)
         spearman_rhos.append(result_dict['spearman_rho'])
@@ -372,6 +402,14 @@ def plot_extrapolation(
             r'$\leq$' + str(result_dict['max_train_lvl']) + r'$\rightarrow$' + str(result_dict['test_lvl']) +
             '\n' + str(result_dict['n_y_train']) + r'$\rightarrow$' + str(result_dict['n_y_test'])
         )
+    if not test_lvls:
+        logger.warning(
+            'No extrapolation level has a finite Spearman correlation: skipping the plot. '
+            'Check whether the predictions are constant (too few training variants per level?).'
+        )
+        plt.clf()
+        plt.close('all')
+        return
     label_infos[0] = 'Lvl: ' + label_infos[0].split('\n')[0] + '\n' + r'$N$: ' + label_infos[0].split('\n')[1]
     if not conc:
         label_infos[-1] = label_infos[-1][6] + r'$\rightarrow$' + '>' + \
