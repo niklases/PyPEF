@@ -3,12 +3,13 @@
 ### REQUIRES MINICONDA OR ANACONDA BEING INSTALLED
 Write-Host "For successful running, following files are required:`n`nin test_dataset_aneh/
 `tSequence_WT_ANEH.fasta`n`t37_ANEH_variants.csv`n`tANEH_jhmmer.a2m
-`tANEH_72.6.params (generated using PLMC or dowloaded from 
+`tANEH_72.6.params (optional, git-lfs file: generated using PLMC or dowloaded from 
 https://github.com/niklases/PyPEF/blob/main/datasets/ANEH/ANEH_72.6.params)
 `nin test_dataset_avgfp/`n`tP42212_F64L.fasta`n`tavGFP.csv
 `turef100_avgfp_jhmmer_119.a2m
-`turef100_avgfp_jhmmer_119_plmc_42.6.params (generated using PLMC or dowloaded from 
-https://github.com/niklases/PyPEF/blob/main/datasets/AVGFP/uref100_avgfp_jhmmer_119_plmc_42.6.params)`n`n"
+`turef100_avgfp_jhmmer_119_plmc_42.6.params (optional, git-lfs file: generated using PLMC or dowloaded from 
+https://github.com/niklases/PyPEF/blob/main/datasets/AVGFP/uref100_avgfp_jhmmer_119_plmc_42.6.params)
+`nIf only git-lfs pointer files are present (git-lfs not installed), the PLMC-based runs are skipped.`n`n"
 
 Set-PSDebug -Trace 1
 $ErrorActionPreference = "Stop"
@@ -84,6 +85,39 @@ else {
     Write-Host "GPU detected! Proceeding with execution..." -ForegroundColor Green
 }
 Write-Host "~~~~~~~~~~~~~~~~~~ GPU CHECK ~~~~~~~~~~~~~~~~~~"
+
+Write-Host "~~~~~~~~~~~~~~~~~~ PLMC PARAMS CHECK ~~~~~~~~~~~~~~~~~~"
+### The PLMC .params files are stored with git-lfs. A checkout without git-lfs only contains small text
+### pointer files instead, which pypef cannot read. In that case all commands that need them (wrapped in
+### IfAnehPlmc { ... } / IfAvgfpPlmc { ... }) are skipped with a warning. GREMLIN-based runs are unaffected.
+function Test-PlmcParams([string]$File) {  # true if $File exists and is not a git-lfs pointer text file
+    if (-not (Test-Path -LiteralPath $File -PathType Leaf)) { return $false }
+    if ((Get-Item -LiteralPath $File).Length -ge 1024) { return $true }
+    return -not ((Get-Content -LiteralPath $File -TotalCount 1) -like 'version https://git-lfs*')
+}
+$AnehPlmc = Test-PlmcParams (Join-Path $path 'datasets/ANEH/ANEH_72.6.params')
+$AvgfpPlmc = Test-PlmcParams (Join-Path $path 'datasets/AVGFP/uref100_avgfp_jhmmer_119_plmc_42.6.params')
+Write-Host "ANEH PLMC params available?: $AnehPlmc"
+Write-Host "avGFP PLMC params available?: $AvgfpPlmc"
+if ($AnehPlmc -and $AvgfpPlmc) {
+    Write-Host "PLMC params found! Proceeding with execution..." -ForegroundColor Green
+}
+else {
+    Write-Host "PLMC .params file(s) missing or only git-lfs pointer files (install git-lfs and run 'git lfs pull' to get them)." -ForegroundColor DarkRed
+    Write-Host "PLMC-based runs will be SKIPPED. Sleeping for 10 seconds if user wants to abort here..." -ForegroundColor DarkRed
+    Start-Sleep -Seconds 10
+}
+$PlmcSkipped = 0
+function Invoke-If([bool]$Available, [scriptblock]$Block) {
+    if ($Available) { & $Block }
+    else {
+        Write-Host "SKIPPED (PLMC params not available):$Block" -ForegroundColor DarkRed
+        $script:PlmcSkipped++
+    }
+}
+function IfAnehPlmc([scriptblock]$Block) { Invoke-If $AnehPlmc $Block }
+function IfAvgfpPlmc([scriptblock]$Block) { Invoke-If $AvgfpPlmc $Block }
+Write-Host "~~~~~~~~~~~~~~~~~~ PLMC PARAMS CHECK ~~~~~~~~~~~~~~~~~~"
 
 
 ### threads=1 shows progress bar where possible
@@ -200,31 +234,31 @@ pypef ml --show
 ExitOnExitCode
 Write-Host
 
-pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml --show
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls_loocv --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls_loocv --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml --show
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -l LS.fasl -t TS.fasl --regressor ridge --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --regressor ridge --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml --show
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -l LS.fasl -t TS.fasl --regressor lasso --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --regressor lasso --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml --show
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -l LS.fasl -t TS.fasl --regressor elasticnet --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --regressor elasticnet --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml --show
@@ -273,7 +307,7 @@ Write-Host
 pypef ml -e onehot -m ONEHOT -t TS.fasl
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -m MLPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads 
+IfAnehPlmc { pypef ml -e dca -m MLPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml -e aaidx -m FAUJ880104 -t TS.fasl --label
@@ -282,7 +316,7 @@ Write-Host
 pypef ml -e onehot -m ONEHOT -t TS.fasl --label
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -m MLPLMC -t TS.fasl --label --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef ml -e dca -m MLPLMC -t TS.fasl --label --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 
@@ -295,7 +329,7 @@ Write-Host
 pypef ml -e onehot -m ONEHOT -p 37_ANEH_variants_prediction_set.fasta
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -m MLPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef ml -e dca -m MLPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml -e dca -m MLGREMLIN -p 37_ANEH_variants_prediction_set.fasta --params GREMLIN
@@ -311,7 +345,7 @@ Write-Host
 pypef ml -e onehot -m ONEHOT --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -m MLPLMC --params ANEH_72.6.params --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse --threads $threads
+IfAnehPlmc { pypef ml -e dca -m MLPLMC --params ANEH_72.6.params --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml -e dca -m MLGREMLIN --params GREMLIN --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse
@@ -324,7 +358,7 @@ Write-Host
 pypef ml -e onehot directevo -m ONEHOT -w Sequence_WT_ANEH.fasta --negative
 ExitOnExitCode
 Write-Host
-pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params
+IfAnehPlmc { pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params }
 ExitOnExitCode
 Write-Host
 pypef ml -e dca directevo -m MLGREMLIN -w Sequence_WT_ANEH.fasta --negative --params GREMLIN
@@ -336,7 +370,7 @@ Write-Host
 pypef ml -e onehot directevo -m ONEHOT -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative
 ExitOnExitCode
 Write-Host
-pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params
+IfAnehPlmc { pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params }
 ExitOnExitCode
 Write-Host
 pypef ml -e dca directevo -m MLGREMLIN -w Sequence_WT_ANEH.fasta  --numiter 10 --numtraj 8 --negative --params GREMLIN
@@ -348,7 +382,7 @@ Write-Host
 pypef ml -e onehot directevo -m ONEHOT -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta  --temp 0.1 --usecsv --csvaa --negative
 ExitOnExitCode
 Write-Host
-pypef ml -e dca directevo -m MLPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta  --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params
+IfAnehPlmc { pypef ml -e dca directevo -m MLPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta  --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params }
 ExitOnExitCode
 Write-Host
 pypef ml -e dca directevo -m MLGREMLIN -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta  --temp 0.1 --usecsv --csvaa --negative --params GREMLIN
@@ -371,10 +405,10 @@ Write-Host
 pypef encode -i 37_ANEH_variants.csv -e onehot -w Sequence_WT_ANEH.fasta
 ExitOnExitCode
 Write-Host
-pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
-Move-Item 37_ANEH_variants_dca_encoded.csv 37_ANEH_variants_plmc_dca_encoded.csv -erroraction 'silentlycontinue'
+IfAnehPlmc { Move-Item 37_ANEH_variants_dca_encoded.csv 37_ANEH_variants_plmc_dca_encoded.csv -erroraction 'silentlycontinue' }
 ExitOnExitCode
 Write-Host
 pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params GREMLIN
@@ -390,7 +424,7 @@ Write-Host
 pypef ml low_n -i 37_ANEH_variants_onehot_encoded.csv
 ExitOnExitCode
 Write-Host
-pypef ml low_n -i 37_ANEH_variants_plmc_dca_encoded.csv
+IfAnehPlmc { pypef ml low_n -i 37_ANEH_variants_plmc_dca_encoded.csv }
 ExitOnExitCode
 Write-Host
 pypef ml low_n -i 37_ANEH_variants_gremlin_dca_encoded.csv
@@ -403,7 +437,7 @@ Write-Host
 pypef ml extrapolation -i 37_ANEH_variants_onehot_encoded.csv
 ExitOnExitCode
 Write-Host
-pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv
+IfAnehPlmc { pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv }
 ExitOnExitCode
 Write-Host
 pypef ml extrapolation -i 37_ANEH_variants_gremlin_dca_encoded.csv
@@ -416,17 +450,17 @@ Write-Host
 pypef ml extrapolation -i 37_ANEH_variants_onehot_encoded.csv --conc
 ExitOnExitCode
 Write-Host
-pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv --conc
+IfAnehPlmc { pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv --conc }
 ExitOnExitCode
 Write-Host
 pypef ml extrapolation -i 37_ANEH_variants_gremlin_dca_encoded.csv --conc
 ExitOnExitCode
 Write-Host
 
-pypef hybrid -l LS.fasl -t TS.fasl --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef hybrid -l LS.fasl -t TS.fasl --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
-pypef hybrid -m HYBRIDPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef hybrid -m HYBRIDPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 
@@ -461,33 +495,33 @@ Write-Host
 pypef mkps -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta
 ExitOnExitCode
 Write-Host
-pypef hybrid -m HYBRIDPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef hybrid -m HYBRIDPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
-pypef hybrid -m HYBRIDPLMC --params ANEH_72.6.params --pmult --drecomb --threads $threads
-ExitOnExitCode
-Write-Host
-
-pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params
-ExitOnExitCode
-Write-Host
-pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta  --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params 
-ExitOnExitCode
-Write-Host
-pypef hybrid directevo -m HYBRIDPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta  --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params
+IfAnehPlmc { pypef hybrid -m HYBRIDPLMC --params ANEH_72.6.params --pmult --drecomb --threads $threads }
 ExitOnExitCode
 Write-Host
 
-pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads
+IfAnehPlmc { pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params }
 ExitOnExitCode
 Write-Host
-pypef hybrid low_n -i 37_ANEH_variants_dca_encoded.csv
+IfAnehPlmc { pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta  --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params }
 ExitOnExitCode
 Write-Host
-pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv
+IfAnehPlmc { pypef hybrid directevo -m HYBRIDPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta  --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params }
 ExitOnExitCode
 Write-Host
-pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv --conc
+
+IfAnehPlmc { pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads }
+ExitOnExitCode
+Write-Host
+IfAnehPlmc { pypef hybrid low_n -i 37_ANEH_variants_dca_encoded.csv }
+ExitOnExitCode
+Write-Host
+IfAnehPlmc { pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv }
+ExitOnExitCode
+Write-Host
+IfAnehPlmc { pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv --conc }
 ExitOnExitCode
 Write-Host
 
@@ -509,7 +543,7 @@ ExitOnExitCode
 Write-Host
 
 
-Remove-Item 37_ANEH_variants_plmc_dca_encoded.csv
+IfAnehPlmc { Remove-Item 37_ANEH_variants_plmc_dca_encoded.csv }
 ExitOnExitCode
 Write-Host
 Remove-Item 37_ANEH_variants_gremlin_dca_encoded.csv
@@ -559,26 +593,26 @@ Write-Host
 
 
 # using .params file
-pypef ml -e dca -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+IfAvgfpPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 # ML LS/TS
 pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params GREMLIN
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+IfAvgfpPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params uref100_avgfp_jhmmer_119_plmc_42.6.params }
 ExitOnExitCode
 Write-Host
 # Transforming .params file to DCAEncoding and using DCAEncoding Pickle; output file: Pickles/MLPLMC.
 # That means using uref100_avgfp_jhmmer_119_plmc_42.6.params or PLMC as params file is identical.
-pypef param_inference --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+IfAvgfpPlmc { pypef param_inference --params uref100_avgfp_jhmmer_119_plmc_42.6.params }
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params PLMC --threads $threads
+IfAvgfpPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params PLMC --threads $threads }
 ExitOnExitCode
 Write-Host
 # ml only TS
-pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+IfAvgfpPlmc { pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef ml -e dca -m MLGREMLIN -t TS.fasl --params GREMLIN --threads $threads
@@ -588,25 +622,25 @@ Write-Host
 
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -l LS.fasl -t TS.fasl --params PLMC --threads $threads
+IfAvgfpPlmc { pypef ml -e dca -l LS.fasl -t TS.fasl --params PLMC --threads $threads }
 ExitOnExitCode
 Write-Host
-pypef hybrid -l LS.fasl -t TS.fasl --params PLMC --threads $threads
+IfAvgfpPlmc { pypef hybrid -l LS.fasl -t TS.fasl --params PLMC --threads $threads }
 ExitOnExitCode
 Write-Host
-pypef hybrid -m PLMC -t TS.fasl --params PLMC --threads $threads
+IfAvgfpPlmc { pypef hybrid -m PLMC -t TS.fasl --params PLMC --threads $threads }
 ExitOnExitCode
 Write-Host
 
 # Hybrid: pure statistical
-pypef hybrid -t TS.fasl --params PLMC --threads $threads
+IfAvgfpPlmc { pypef hybrid -t TS.fasl --params PLMC --threads $threads }
 ExitOnExitCode
 Write-Host
-pypef hybrid -p TS.fasl --params PLMC --threads $threads
+IfAvgfpPlmc { pypef hybrid -p TS.fasl --params PLMC --threads $threads }
 ExitOnExitCode
 Write-Host
 # Same as above command
-pypef hybrid -p TS.fasl -m PLMC --params PLMC --threads $threads
+IfAvgfpPlmc { pypef hybrid -p TS.fasl -m PLMC --params PLMC --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef hybrid -t TS.fasl --params GREMLIN
@@ -633,7 +667,7 @@ Write-Host
 pypef encode -e dca -i avGFP.csv --wt P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
-pypef encode --encoding dca -i avGFP.csv --wt P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads 12
+IfAvgfpPlmc { pypef encode --encoding dca -i avGFP.csv --wt P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads 12 }
 
 #Extrapolation
 ExitOnExitCode
@@ -652,19 +686,19 @@ Write-Host
 pypef ml -e dca directevo -m MLGREMLIN --wt P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
-pypef ml -e dca directevo -m MLPLMC --wt P42212_F64L.fasta --params PLMC
+IfAvgfpPlmc { pypef ml -e dca directevo -m MLPLMC --wt P42212_F64L.fasta --params PLMC }
 ExitOnExitCode
 Write-Host
 pypef hybrid directevo -m GREMLIN --wt P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
-pypef hybrid directevo -m PLMC --wt P42212_F64L.fasta --params PLMC
+IfAvgfpPlmc { pypef hybrid directevo -m PLMC --wt P42212_F64L.fasta --params PLMC }
 ExitOnExitCode
 Write-Host
 pypef hybrid directevo --wt P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
-pypef hybrid directevo --wt P42212_F64L.fasta --params PLMC
+IfAvgfpPlmc { pypef hybrid directevo --wt P42212_F64L.fasta --params PLMC }
 ExitOnExitCode
 Write-Host
 
@@ -690,7 +724,7 @@ ExitOnExitCode
 Write-Host 
 
 ### Similar to old CLI run test from here
-pypef encode -i avGFP.csv -e dca -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+IfAvgfpPlmc { pypef encode -i avGFP.csv -e dca -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef encode -i avGFP.csv -e onehot -w P42212_F64L.fasta
@@ -706,25 +740,25 @@ pypef encode -i avGFP.csv -e aaidx -m GEIM800103 -w P42212_F64L.fasta
 ExitOnExitCode
 Write-Host
 
-pypef hybrid -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+IfAvgfpPlmc { pypef hybrid -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
-pypef hybrid -m HYBRIDPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+IfAvgfpPlmc { pypef hybrid -m HYBRIDPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 
 # No training set given
-pypef hybrid -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+IfAvgfpPlmc { pypef hybrid -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
-pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --label --threads $threads
+IfAvgfpPlmc { pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --label --threads $threads }
 ExitOnExitCode
 Write-Host
 
 pypef mkps -i avGFP.csv -w P42212_F64L.fasta
 ExitOnExitCode
 Write-Host
-pypef hybrid -m HYBRIDPLMC -p avGFP_prediction_set.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+IfAvgfpPlmc { pypef hybrid -m HYBRIDPLMC -p avGFP_prediction_set.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads }
 ExitOnExitCode
 Write-Host
 pypef mkps -i avGFP.csv -w P42212_F64L.fasta --drecomb
@@ -744,16 +778,16 @@ pypef hybrid -m HYBRIDGREMLIN --params GREMLIN --pmult --drecomb
 ExitOnExitCode
 Write-Host
 
-pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+IfAvgfpPlmc { pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params }
 ExitOnExitCode
 Write-Host
 pypef hybrid directevo -m HYBRIDGREMLIN -w P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
-pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --numiter 10 --numtraj 8 --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+IfAvgfpPlmc { pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --numiter 10 --numtraj 8 --params uref100_avgfp_jhmmer_119_plmc_42.6.params }
 ExitOnExitCode
 Write-Host
-pypef hybrid directevo -m HYBRIDPLMC -i avGFP.csv -w P42212_F64L.fasta --temp 0.1 --usecsv --csvaa --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+IfAvgfpPlmc { pypef hybrid directevo -m HYBRIDPLMC -i avGFP.csv -w P42212_F64L.fasta --temp 0.1 --usecsv --csvaa --params uref100_avgfp_jhmmer_119_plmc_42.6.params }
 ExitOnExitCode
 Write-Host
 
@@ -990,4 +1024,7 @@ ExitOnExitCode
 Write-Host
 
 ExitOnExitCode
+if ($PlmcSkipped -gt 0) {
+    Write-Host "$PlmcSkipped PLMC-based runs were SKIPPED (PLMC .params files not available, see PLMC PARAMS CHECK above)." -ForegroundColor DarkRed
+}
 Write-Host 'All runs finished without error!'

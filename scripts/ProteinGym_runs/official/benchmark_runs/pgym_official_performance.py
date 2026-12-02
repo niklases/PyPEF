@@ -10,6 +10,8 @@ Steps:
      <metric>/DMS_substitutions_<metric>_DMS_level_<cv_scheme>.csv).
   3. Run the official summary script (aggregation over UniProt ID -> function category ->
      CV scheme) on this long-format table.
+  4. Violin plot of the per-DMS Spearman distributions of all models per CV scheme
+     (violin_Spearman.png in the output folder), models ordered by official rank.
 
 The official script needs results for all three CV schemes per DMS, so only DMS with
 results for all schemes are evaluated (all models, incl. baselines, on the same subset).
@@ -22,6 +24,7 @@ import os
 import subprocess
 import sys
 
+import numpy as np
 import pandas as pd
 
 
@@ -30,13 +33,13 @@ METRICS = ["Spearman", "MSE"]
 FILE_PATH = os.path.dirname(os.path.abspath(__file__))
 
 
-def get_pypef_scores(llm, model_name):
+CV_LABELS = {"fold_random_5": "Random", "fold_modulo_5": "Modulo", "fold_contiguous_5": "Contiguous"}
+
+
+def get_pypef_scores(llm, model_name, scores_dir):
     rows = []
     for cv_scheme in CV_SCHEMES:
-        folder = os.path.join(
-            FILE_PATH, 'model_scores', 'supervised_substitutions',
-            cv_scheme, 'pypef_hybrid', llm
-        )
+        folder = os.path.join(scores_dir, cv_scheme, 'pypef_hybrid', llm)
         if not os.path.isdir(folder):
             continue
         for f in sorted(os.listdir(folder)):
@@ -70,10 +73,63 @@ def get_baseline_scores(proteingym_dir):
     return per_metric[0].merge(per_metric[1], on=['DMS_id', 'model_name', 'fold_variable_name'])
 
 
+def plot_violins(scores, summary, model_name, n_dms, out_path):
+    """Per-DMS Spearman distributions per CV scheme (+ per-DMS mean over the schemes).
+    Tick labels show the official (UniProt/function-aggregated) average, which is not
+    the plain mean of the plotted points; the white dot is the median, the bar the IQR."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    models = [m for m in summary['Model_name'] if m in set(scores['model_name'])]
+    official = summary.set_index('Model_name')
+    per_dms = scores.pivot_table(index=['DMS_id', 'model_name'], columns='fold_variable_name',
+                                 values='Spearman')
+    panels = [(CV_LABELS[cv], per_dms[cv], f'Average_Spearman_{cv}') for cv in CV_SCHEMES]
+    panels.append(('Average (per-DMS mean of the 3 schemes)',
+                   per_dms[CV_SCHEMES].mean(axis=1), 'Average_Spearman'))
+
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.2 * len(panels) + 2.5, 0.42 * len(models) + 1.6),
+                             sharey=True)
+    y = np.arange(len(models))
+    for ax, (title, values, official_col) in zip(axes, panels):
+        data = [values.xs(m, level='model_name').dropna().values for m in models]
+        parts = ax.violinplot(data, positions=y, widths=0.85, showextrema=False, orientation='horizontal')
+        for m, body in zip(models, parts['bodies']):
+            own = m == model_name
+            body.set_facecolor('#d1495b' if own else '#8d99ae')
+            body.set_edgecolor('#7a1f2b' if own else '#4a5568')
+            body.set_alpha(0.85 if own else 0.6)
+        q1, med, q3 = (np.array([np.percentile(d, p) for d in data]) for p in (25, 50, 75))
+        ax.hlines(y, q1, q3, color='#222222', lw=3.5)
+        ax.scatter(med, y, color='white', edgecolor='#222222', s=16, zorder=3)
+        for yi, m in zip(y, models):
+            ax.text(1.04, yi, f'{official.loc[m, official_col]:.3f}', va='center', ha='left', fontsize=8,
+                    fontweight='bold' if m == model_name else 'normal', transform=ax.get_yaxis_transform())
+        ax.axvline(0, color='#999999', lw=0.8, zorder=0)
+        ax.grid(axis='x', alpha=0.3)
+        ax.set_xlim(-0.65, 1.08)
+        ax.set_title(title, fontsize=10)
+        ax.set_xlabel('Spearman per DMS')
+    axes[0].set_yticks(y)
+    axes[0].set_yticklabels(models, fontsize=8)
+    for lbl in axes[0].get_yticklabels():
+        if lbl.get_text() == model_name:
+            lbl.set_fontweight('bold')
+    axes[0].invert_yaxis()  # rank 1 on top
+    fig.suptitle(f'ProteinGym supervised substitutions, {n_dms} DMS: per-DMS Spearman (dot: median, bar: IQR); '
+                 f'number right of each panel: official average (UniProt/function-aggregated)', fontsize=10)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=200)
+    plt.close(fig)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--proteingym_dir', default=os.path.expanduser('~/dev/ProteinGym'))
     parser.add_argument('--llm', default='prosst+esm+pmpnn')
+    parser.add_argument('--scores_dir', default=os.path.join(FILE_PATH, 'model_scores', 'supervised_substitutions'),
+                        help='Folder with <cv_scheme>/pypef_hybrid/<llm>/<DMS_id>.csv')
     parser.add_argument('--model_name', default=None, help='Default: "PyPEF hybrid (<llm>)"')
     parser.add_argument('--output_dir', default=None, help='Default: ./official_performance/<llm>')
     parser.add_argument('--number_assay_reshuffle', type=int, default=1000,
@@ -94,7 +150,7 @@ def main():
         scores = baselines
         dms_ids = list(ref_df['DMS_id'])
     else:
-        pypef = get_pypef_scores(args.llm, model_name)
+        pypef = get_pypef_scores(args.llm, model_name, args.scores_dir)
         unknown = set(pypef['DMS_id']) - set(ref_df['DMS_id'])
         if unknown:
             print(f'WARNING: {len(unknown)} DMS not in reference file, ignored: {sorted(unknown)}')
@@ -131,6 +187,9 @@ def main():
         print(f'\nPlain means over these {len(dms_ids)} DMS for {model_name} (no UniProt/function aggregation):')
         print(own.groupby('fold_variable_name')['Spearman'].mean().reindex(CV_SCHEMES).round(3).to_string(),
               f'\n-> {own["Spearman"].mean():.3f}')
+    plot_path = os.path.join(output_dir, 'violin_Spearman.png')
+    plot_violins(scores, summary, model_name, len(dms_ids), plot_path)
+    print(f'Violin plot: {plot_path}')
     print(f'\nOutputs written to {output_dir}')
 
 

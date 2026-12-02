@@ -5,11 +5,12 @@
 ### REQUIRES MINICONDA OR ANACONDA BEING INSTALLED
 printf 'For successful running, following files are required:\n\nin test_dataset_aneh/\n\t
 Sequence_WT_ANEH.fasta\n\t37_ANEH_variants.csv
-\tANEH_jhmmer.a2m\n\tANEH_72.6.params (generated using PLMC or dowloaded from 
+\tANEH_jhmmer.a2m\n\tANEH_72.6.params (optional, git-lfs file: generated using PLMC or dowloaded from 
 https://github.com/niklases/PyPEF/blob/main/datasets/ANEH/ANEH_72.6.params)\n
 in test_dataset_avgfp/\n\tP42212_F64L.fasta\n\tavGFP.csv\n\turef100_avgfp_jhmmer_119.a2m
-\turef100_avgfp_jhmmer_119_plmc_42.6.params (generated using PLMC or dowloaded from 
-https://github.com/niklases/PyPEF/blob/main/datasets/AVGFP/uref100_avgfp_jhmmer_119_plmc_42.6.params)\n\n'
+\turef100_avgfp_jhmmer_119_plmc_42.6.params (optional, git-lfs file: generated using PLMC or dowloaded from 
+https://github.com/niklases/PyPEF/blob/main/datasets/AVGFP/uref100_avgfp_jhmmer_119_plmc_42.6.params)\n
+If only git-lfs pointer files are present (git-lfs not installed), the PLMC-based runs are skipped.\n\n'
 
 set -x  # echo on
 set -e  # exit on (PyPEF) errors
@@ -70,6 +71,42 @@ else
     sleep 10
 fi
 echo "~~~~~~~~~~~~~~~~~~ GPU CHECK ~~~~~~~~~~~~~~~~~~"
+
+echo "~~~~~~~~~~~~~~~~~~ PLMC PARAMS CHECK ~~~~~~~~~~~~~~~~~~"
+### The PLMC .params files are stored with git-lfs. A checkout without git-lfs only contains small text
+### pointer files instead, which pypef cannot read. In that case all commands that need them (prefixed with
+### if_aneh_plmc / if_avgfp_plmc) are skipped with a warning. GREMLIN-based runs are unaffected.
+plmc_params_available() {  # true if $1 exists and is not a git-lfs pointer text file
+    [ -f "$1" ] || return 1
+    if [ "$(wc -c < "$1")" -lt 1024 ] && head -n 1 "$1" | grep -q '^version https://git-lfs'; then return 1; fi
+    return 0
+}
+aneh_plmc=false
+avgfp_plmc=false
+plmc_params_available "$path/datasets/ANEH/ANEH_72.6.params" && aneh_plmc=true
+plmc_params_available "$path/datasets/AVGFP/uref100_avgfp_jhmmer_119_plmc_42.6.params" && avgfp_plmc=true
+echo "ANEH PLMC params available?: $aneh_plmc"
+echo "avGFP PLMC params available?: $avgfp_plmc"
+if $aneh_plmc && $avgfp_plmc; then
+    echo -e "${GREEN}PLMC params found! Proceeding with execution...${NC}"
+else
+    echo -e "${RED}PLMC .params file(s) missing or only git-lfs pointer files (install git-lfs and run 'git lfs pull' to get them).${NC}"
+    echo -e "${RED}PLMC-based runs will be SKIPPED. Sleeping for 10 seconds if user wants to abort here...${NC}"
+    sleep 10
+fi
+plmc_skipped=0
+run_if() {  # run_if <true|false> <command...>
+    local available="$1"; shift
+    if $available; then
+        "$@"
+    else
+        echo -e "${RED}SKIPPED (PLMC params not available): $*${NC}"
+        plmc_skipped=$((plmc_skipped + 1))
+    fi
+}
+if_aneh_plmc() { run_if "$aneh_plmc" "$@"; }
+if_avgfp_plmc() { run_if "$avgfp_plmc" "$@"; }
+echo "~~~~~~~~~~~~~~~~~~ PLMC PARAMS CHECK ~~~~~~~~~~~~~~~~~~"
 
 ### threads=1 shows progress bar where possible
 ### CV-based mlp and rf regression option take a long time and related testing commands are commented out/not included herein
@@ -153,23 +190,23 @@ echo
 $pypef ml --show
 echo
 
-$pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params ANEH_72.6.params --threads $threads
 echo
 $pypef ml --show
 echo
-$pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls_loocv --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls_loocv --params ANEH_72.6.params --threads $threads
 echo
 $pypef ml --show
 echo
-$pypef ml -e dca -l LS.fasl -t TS.fasl --regressor ridge --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor ridge --params ANEH_72.6.params --threads $threads
 echo
 $pypef ml --show
 echo
-$pypef ml -e dca -l LS.fasl -t TS.fasl --regressor lasso --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor lasso --params ANEH_72.6.params --threads $threads
 echo
 $pypef ml --show
 echo
-$pypef ml -e dca -l LS.fasl -t TS.fasl --regressor elasticnet --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor elasticnet --params ANEH_72.6.params --threads $threads
 echo
 $pypef ml --show
 echo
@@ -203,13 +240,13 @@ $pypef ml -e aaidx -m FAUJ880104 -t TS.fasl
 echo
 $pypef ml -e onehot -m ONEHOT -t TS.fasl
 echo
-$pypef ml -e dca -m MLPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads 
+if_aneh_plmc $pypef ml -e dca -m MLPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads
 echo
 $pypef ml -e aaidx -m FAUJ880104 -t TS.fasl --label
 echo
 $pypef ml -e onehot -m ONEHOT -t TS.fasl --label
 echo
-$pypef ml -e dca -m MLPLMC -t TS.fasl --label --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef ml -e dca -m MLPLMC -t TS.fasl --label --params ANEH_72.6.params --threads $threads
 echo
 
 $pypef mkps -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta
@@ -218,7 +255,7 @@ $pypef ml -e aaidx -m FAUJ880104 -p 37_ANEH_variants_prediction_set.fasta
 echo
 $pypef ml -e onehot -m ONEHOT -p 37_ANEH_variants_prediction_set.fasta
 echo
-$pypef ml -e dca -m MLPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef ml -e dca -m MLPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads
 echo
 $pypef ml -e dca -m MLGREMLIN -p 37_ANEH_variants_prediction_set.fasta --params GREMLIN
 echo
@@ -229,7 +266,7 @@ $pypef ml -e aaidx -m FAUJ880104 --pmult --drecomb --trecomb --qarecomb --qireco
 echo
 $pypef ml -e onehot -m ONEHOT --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse
 echo
-$pypef ml -e dca -m MLPLMC --params ANEH_72.6.params --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse --threads $threads
+if_aneh_plmc $pypef ml -e dca -m MLPLMC --params ANEH_72.6.params --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse --threads $threads
 echo
 $pypef ml -e dca -m MLGREMLIN --params GREMLIN --pmult --drecomb --trecomb --qarecomb --qirecomb --ddiverse
 echo
@@ -238,7 +275,7 @@ $pypef ml -e aaidx directevo -m FAUJ880104 -w Sequence_WT_ANEH.fasta --negative
 echo
 $pypef ml -e onehot directevo -m ONEHOT -w Sequence_WT_ANEH.fasta --negative
 echo
-$pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params
+if_aneh_plmc $pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params
 echo
 $pypef ml -e dca directevo -m MLGREMLIN -w Sequence_WT_ANEH.fasta --negative --params GREMLIN
 echo
@@ -246,7 +283,7 @@ $pypef ml -e aaidx directevo -m FAUJ880104 -w Sequence_WT_ANEH.fasta --numiter 1
 echo
 $pypef ml -e onehot directevo -m ONEHOT -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative
 echo
-$pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params
+if_aneh_plmc $pypef ml -e dca directevo -m MLPLMC -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params
 echo
 $pypef ml -e dca directevo -m MLGREMLIN -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative --params GREMLIN
 echo
@@ -254,7 +291,7 @@ $pypef ml -e aaidx directevo -m FAUJ880104 -i 37_ANEH_variants.csv -w Sequence_W
 echo
 $pypef ml -e onehot directevo -m ONEHOT -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta --temp 0.1 --usecsv --csvaa --negative
 echo
-$pypef ml -e dca directevo -m MLPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params
+if_aneh_plmc $pypef ml -e dca directevo -m MLPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params
 echo
 $pypef ml -e dca directevo -m MLGREMLIN -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta --temp 0.1 --usecsv --csvaa --negative --params GREMLIN
 echo
@@ -270,9 +307,9 @@ $pypef encode -i 37_ANEH_variants.csv -e aaidx -m FAUJ880104 -w Sequence_WT_ANEH
 echo
 $pypef encode -i 37_ANEH_variants.csv -e onehot -w Sequence_WT_ANEH.fasta
 echo
-$pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads
 echo
-mv 37_ANEH_variants_dca_encoded.csv 37_ANEH_variants_plmc_dca_encoded.csv || true
+if_aneh_plmc mv 37_ANEH_variants_dca_encoded.csv 37_ANEH_variants_plmc_dca_encoded.csv || true
 echo
 $pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params GREMLIN
 echo
@@ -283,7 +320,7 @@ $pypef ml low_n -i 37_ANEH_variants_aaidx_encoded.csv
 echo
 $pypef ml low_n -i 37_ANEH_variants_onehot_encoded.csv
 echo
-$pypef ml low_n -i 37_ANEH_variants_plmc_dca_encoded.csv
+if_aneh_plmc $pypef ml low_n -i 37_ANEH_variants_plmc_dca_encoded.csv
 echo
 $pypef ml low_n -i 37_ANEH_variants_gremlin_dca_encoded.csv
 echo
@@ -292,7 +329,7 @@ $pypef ml extrapolation -i 37_ANEH_variants_aaidx_encoded.csv
 echo
 $pypef ml extrapolation -i 37_ANEH_variants_onehot_encoded.csv
 echo
-$pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv
+if_aneh_plmc $pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv
 echo
 $pypef ml extrapolation -i 37_ANEH_variants_gremlin_dca_encoded.csv
 echo
@@ -301,14 +338,14 @@ $pypef ml extrapolation -i 37_ANEH_variants_aaidx_encoded.csv --conc
 echo
 $pypef ml extrapolation -i 37_ANEH_variants_onehot_encoded.csv --conc
 echo
-$pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv --conc
+if_aneh_plmc $pypef ml extrapolation -i 37_ANEH_variants_plmc_dca_encoded.csv --conc
 echo
 $pypef ml extrapolation -i 37_ANEH_variants_gremlin_dca_encoded.csv --conc
 echo
 
-$pypef hybrid -l LS.fasl -t TS.fasl --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef hybrid -l LS.fasl -t TS.fasl --params ANEH_72.6.params --threads $threads
 echo
-$pypef hybrid -m HYBRIDPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef hybrid -m HYBRIDPLMC -t TS.fasl --params ANEH_72.6.params --threads $threads
 echo
 
 $pypef hybrid -l LS.fasl -t TS.fasl --params GREMLIN
@@ -333,25 +370,25 @@ echo
 
 $pypef mkps -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta
 echo
-$pypef hybrid -m HYBRIDPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef hybrid -m HYBRIDPLMC -p 37_ANEH_variants_prediction_set.fasta --params ANEH_72.6.params --threads $threads
 echo
-$pypef hybrid -m HYBRIDPLMC --params ANEH_72.6.params --pmult --drecomb --threads $threads
-echo
-
-$pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params
-echo
-$pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params
-echo
-$pypef hybrid directevo -m HYBRIDPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params
+if_aneh_plmc $pypef hybrid -m HYBRIDPLMC --params ANEH_72.6.params --pmult --drecomb --threads $threads
 echo
 
-$pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads
+if_aneh_plmc $pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta --negative --params ANEH_72.6.params
 echo
-$pypef hybrid low_n -i 37_ANEH_variants_dca_encoded.csv
+if_aneh_plmc $pypef hybrid directevo -m HYBRIDPLMC -w Sequence_WT_ANEH.fasta --numiter 10 --numtraj 8 --negative --params ANEH_72.6.params
 echo
-$pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv
+if_aneh_plmc $pypef hybrid directevo -m HYBRIDPLMC -i 37_ANEH_variants.csv -w Sequence_WT_ANEH.fasta --temp 0.1 --usecsv --csvaa --negative --params ANEH_72.6.params
 echo
-$pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv --conc
+
+if_aneh_plmc $pypef encode -i 37_ANEH_variants.csv -e dca -w Sequence_WT_ANEH.fasta --params ANEH_72.6.params --threads $threads
+echo
+if_aneh_plmc $pypef hybrid low_n -i 37_ANEH_variants_dca_encoded.csv
+echo
+if_aneh_plmc $pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv
+echo
+if_aneh_plmc $pypef hybrid extrapolation -i 37_ANEH_variants_dca_encoded.csv --conc
 echo
 
 # 0.4.0 features: hybrid DCA-LLM modeling
@@ -366,7 +403,7 @@ echo
 $pypef hybrid directevo -m HYBRIDGREMLINESM -w Sequence_WT_ANEH.fasta --negative --params GREMLIN
 echo
 
-rm 37_ANEH_variants_plmc_dca_encoded.csv
+if_aneh_plmc rm 37_ANEH_variants_plmc_dca_encoded.csv
 echo
 rm 37_ANEH_variants_gremlin_dca_encoded.csv
 echo
@@ -402,46 +439,46 @@ $pypef hybrid -t TS.fasl --params GREMLIN
 echo
 
 # using .params file
-$pypef ml -e dca -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+if_avgfp_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
 echo
 # ML LS/TS
 $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params GREMLIN
 echo
-$pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+if_avgfp_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params uref100_avgfp_jhmmer_119_plmc_42.6.params
 echo
 # Transforming .params file to DCAEncoding and using DCAEncoding Pickle; output file: Pickles/MLPLMC.
 # That means using uref100_avgfp_jhmmer_119_plmc_42.6.params or PLMC as params file is identical.
-$pypef param_inference --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+if_avgfp_plmc $pypef param_inference --params uref100_avgfp_jhmmer_119_plmc_42.6.params
 echo
-$pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params PLMC --threads $threads
+if_avgfp_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --regressor pls --params PLMC --threads $threads
 echo
 # ml only TS
-$pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+if_avgfp_plmc $pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
 echo
 $pypef ml -e dca -m MLGREMLIN -t TS.fasl --params GREMLIN --threads $threads
 echo
 
 echo
-$pypef ml -e dca -l LS.fasl -t TS.fasl --params PLMC --threads $threads
+if_avgfp_plmc $pypef ml -e dca -l LS.fasl -t TS.fasl --params PLMC --threads $threads
 echo
-$pypef hybrid -l LS.fasl -t TS.fasl --params PLMC --threads $threads
+if_avgfp_plmc $pypef hybrid -l LS.fasl -t TS.fasl --params PLMC --threads $threads
 echo
-$pypef hybrid -m PLMC -t TS.fasl --params PLMC --threads $threads
+if_avgfp_plmc $pypef hybrid -m PLMC -t TS.fasl --params PLMC --threads $threads
 echo
 
 # No training set given: Statistical prediction, Hybrid: pure statistical
-$pypef hybrid -t TS.fasl --params PLMC --threads $threads
+if_avgfp_plmc $pypef hybrid -t TS.fasl --params PLMC --threads $threads
 echo
-$pypef hybrid -p TS.fasl --params PLMC --threads $threads
+if_avgfp_plmc $pypef hybrid -p TS.fasl --params PLMC --threads $threads
 echo
 # Same as above command
-$pypef hybrid -p TS.fasl -m PLMC --params PLMC --threads $threads
+if_avgfp_plmc $pypef hybrid -p TS.fasl -m PLMC --params PLMC --threads $threads
 echo
 $pypef hybrid -t TS.fasl --params GREMLIN
 echo
 $pypef hybrid -p TS.fasl --params GREMLIN
 echo
-$pypef hybrid -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+if_avgfp_plmc $pypef hybrid -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
 echo
 
 # Same as above command
@@ -455,7 +492,7 @@ $pypef save_msa_info --msa uref100_avgfp_jhmmer_119.a2m -w P42212_F64L.fasta --o
 # Encode CSV
 $pypef encode -e dca -i avGFP.csv --wt P42212_F64L.fasta --params GREMLIN
 echo
-$pypef encode --encoding dca -i avGFP.csv --wt P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads 12
+if_avgfp_plmc $pypef encode --encoding dca -i avGFP.csv --wt P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads 12
 
 #Extrapolation
 echo
@@ -469,15 +506,15 @@ echo
 # Direct Evo
 $pypef ml -e dca directevo -m MLGREMLIN --wt P42212_F64L.fasta --params GREMLIN
 echo
-$pypef ml -e dca directevo -m MLPLMC --wt P42212_F64L.fasta --params PLMC
+if_avgfp_plmc $pypef ml -e dca directevo -m MLPLMC --wt P42212_F64L.fasta --params PLMC
 echo
 $pypef hybrid directevo -m GREMLIN --wt P42212_F64L.fasta --params GREMLIN
 echo
-$pypef hybrid directevo -m PLMC --wt P42212_F64L.fasta --params PLMC
+if_avgfp_plmc $pypef hybrid directevo -m PLMC --wt P42212_F64L.fasta --params PLMC
 echo
 $pypef hybrid directevo --wt P42212_F64L.fasta --params GREMLIN
 echo
-$pypef hybrid directevo --wt P42212_F64L.fasta --params PLMC
+if_avgfp_plmc $pypef hybrid directevo --wt P42212_F64L.fasta --params PLMC
 echo
 
 # Hybrid prediction using GREMLIN parameters
@@ -496,7 +533,7 @@ echo
 $pypef predict_ssm -w P42212_F64L.fasta --plm pmpnn --pdb GFP_AEQVI.pdb
 echo
 
-$pypef encode -i avGFP.csv -e dca -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+if_avgfp_plmc $pypef encode -i avGFP.csv -e dca -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
 echo
 $pypef encode -i avGFP.csv -e onehot -w P42212_F64L.fasta
 echo
@@ -507,17 +544,17 @@ echo
 $pypef encode -i avGFP.csv -e aaidx -m GEIM800103 -w P42212_F64L.fasta 
 echo
 
-$pypef hybrid -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+if_avgfp_plmc $pypef hybrid -l LS.fasl -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
 echo
-$pypef hybrid -m HYBRIDPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+if_avgfp_plmc $pypef hybrid -m HYBRIDPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
 echo
 
-$pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --label --threads $threads
+if_avgfp_plmc $pypef ml -e dca -m MLPLMC -t TS.fasl --params uref100_avgfp_jhmmer_119_plmc_42.6.params --label --threads $threads
 echo
 
 $pypef mkps -i avGFP.csv -w P42212_F64L.fasta
 echo
-$pypef hybrid -m HYBRIDPLMC -p avGFP_prediction_set.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
+if_avgfp_plmc $pypef hybrid -m HYBRIDPLMC -p avGFP_prediction_set.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params --threads $threads
 echo
 $pypef mkps -i avGFP.csv -w P42212_F64L.fasta --drecomb
 echo
@@ -531,13 +568,13 @@ echo
 $pypef hybrid -m HYBRIDGREMLIN --params GREMLIN --pmult --drecomb
 echo
 
-$pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+if_avgfp_plmc $pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --params uref100_avgfp_jhmmer_119_plmc_42.6.params
 echo
 $pypef hybrid directevo -m HYBRIDGREMLIN -w P42212_F64L.fasta --params GREMLIN
 echo
-$pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --numiter 10 --numtraj 8 --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+if_avgfp_plmc $pypef hybrid directevo -m HYBRIDPLMC -w P42212_F64L.fasta --numiter 10 --numtraj 8 --params uref100_avgfp_jhmmer_119_plmc_42.6.params
 echo
-$pypef hybrid directevo -m HYBRIDPLMC -i avGFP.csv -w P42212_F64L.fasta --temp 0.1 --usecsv --csvaa --params uref100_avgfp_jhmmer_119_plmc_42.6.params
+if_avgfp_plmc $pypef hybrid directevo -m HYBRIDPLMC -i avGFP.csv -w P42212_F64L.fasta --temp 0.1 --usecsv --csvaa --params uref100_avgfp_jhmmer_119_plmc_42.6.params
 
 $pypef hybrid --ts TS.fasl --plm esm --wt P42212_F64L.fasta
 echo
@@ -708,4 +745,7 @@ echo
 $pypef ml extrapolation -i avGFP_aaidx_encoded.csv --conc --regressor ridge
 echo
 
+if [ "$plmc_skipped" -gt 0 ]; then
+    echo -e "${RED}${plmc_skipped} PLMC-based runs were SKIPPED (PLMC .params files not available, see PLMC PARAMS CHECK above).${NC}"
+fi
 echo 'All runs finished without error!'

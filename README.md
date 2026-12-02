@@ -10,7 +10,6 @@
   - [Modeling Techniques](#modeling-techniques)
     - [Pure Machine Learning (ML)-based Modeling](#pure-machine-learning-ml-based-modeling)
     - [Hybrid Modeling Using the MERGE Method](#hybrid-modeling-using-the-merge-method)
-  - [Model Hyperparameter Grids for Training](#model-hyperparameter-grids-for-training)
   - [Setting Up the Scripts Yourself](#setting-up-the-scripts-yourself)
   - [Preprocessing for DCA-based Sequence Encoding](#preprocessing-for-dca-based-sequence-encoding)
   - [Unsupervised/zero-shot prediction vs. supervised few-shot prediction](#unsupervisedzero-shot-prediction-vs-supervised-few-shot-prediction)
@@ -360,20 +359,6 @@ Optimization of the model contributions to the final hybrid model using the [dif
 
 Beyond the DCA-only case, one or more protein language models (PLMs; currently [ESM](https://github.com/facebookresearch/esm), [ProSST](https://github.com/ai4protein/ProSST), and [ProteinMPNN](https://github.com/dauparas/ProteinMPNN)) can be added as additional components via `--plm` (multiple PLMs combined with `+`, e.g. `--plm esm+prosst`). Each PLM contributes an unsupervised zero-shot score and a supervised, few-shot-tuned prediction; the supervised PLM tuning can be performed by (i) a lightweight adjustment of the ensemble weights (default), (ii) [LoRA](https://arxiv.org/abs/2106.09685)-based fine-tuning of the PLM (`--lora`), or, as an alternative to LoRA fine-tuning, (iii) a Gaussian process (GP) fitted on the PLM embeddings and zero-shot scores (`--gauss_opt`, with `--gauss_comb` building a single combined GP across two PLMs). The GP modeling adapts the composite-kernel approach of [Kermut](https://github.com/petergroth/kermut) (Groth et al., *Kermut: Composite kernel regression for protein variant effects*, NeurIPS 2024, [OpenReview](https://openreview.net/forum?id=jM9atrvUii)). All unsupervised and supervised component outputs are then blended into the final ensemble prediction.
 
-<a name="grids"></a>
-## Model Hyperparameter Grids for Training
-
-The following model hyperparameter ranges are tested during (*k*-fold) cross-validation for optimized model generalization:
-|Regression model|Hyperparameter grid|
-|:--------------:|:-----------------:|
-| PLS | N_components= {1, 2, 3, ..., 9} |
-| Ridge | regularization param. = {1.000E-06, 1.322E-06, 1.748E-06, ..., 1.000E06} *(numpy.logspace(-6, 6, 100))* |
-| LassoLars | regularization param. = {1.000E-06, 1.322E-06, 1.748E-06, ..., 1.000E06} *(numpy.logspace(-6, 6, 100))* |
-| ElasticNet | regularization param. = {1.000E-06, 1.322E-06, 1.748E-06, ..., 1.000E06} *(numpy.logspace(-6, 6, 100))* |
-| SVR | regularization param. = {2^0, 2^2, 2^4, 2^6, 2^8, 2^10, 2^12},<br>kernel coefficient = {1E−01, 1E−02, 1E−03, 1E−04, 1E−05} |
-| RF | N_trees = {100, 250, 500, 1000},<br>max. features = {all features, sqrt(all features), log2(all features)} |
-| MLP | single hidden layer size = {1, 2, ..., 12},<br>solver = {ADAM, L-BFGS},<br>initial learning rate = {0.001, 0.01, 0.1} |
-
 <a name="set-up"></a>
 ## Setting Up the Scripts Yourself
 
@@ -575,7 +560,7 @@ PyPEF – An Integrated Framework for Data-Driven Protein Engineering,<br>
 *J. Chem. Inf. Model.* 2021, 61, 3463-3476 <br>
 https://doi.org/10.1021/acs.jcim.1c00099 <br>
 
-as well as additional framework features described in the preprint<br>
+as well as additional framework features (supervised DCA model fine-tuning using linear models) described in the preprint<br>
 
 Alexander-Maurice Illig<sup>*1,§*</sup>, Niklas E. Siedhoff<sup>*1,§*</sup>, Ulrich Schwaneberg<sup>*1,2*</sup>, Mehdi D. Davari<sup>*3,\**</sup>, <br>
 A hybrid model combining evolutionary probability and machine learning leverages data-driven protein engineering,<br>
@@ -588,5 +573,7 @@ https://doi.org/10.1021/acs.jcim.4c00704
 <sup>*1*</sup><sub>Institute of Biotechnology, RWTH Aachen University, Worringer Weg 3, 52074 Aachen, Germany</sub> <br>
 <sup>*2*</sup><sub>DWI-Leibniz Institute for Interactive Materials, Forckenbeckstraße 50, 52074 Aachen, Germany</sub> <br>
 <sup>*3*</sup><sub>Department of Bioorganic Chemistry, Leibniz Institute of Plant Biochemistry, Weinberg 3, 06120 Halle, Germany</sub> <br>
-<sup>*\**</sup><sub>Corresponding author</sub> <br>
+<sup>*\**</sup><sub>Corresponding author</sub> 
 <sup>*§*</sup><sub>Equal contribution</sub> <br>
+
+and more unpublished features such as the hybrid DCA–protein language model (PLM) modeling with [ESM](https://github.com/facebookresearch/esm), [ProSST](https://github.com/ai4protein/ProSST), and [ProteinMPNN](https://github.com/dauparas/ProteinMPNN) (`--plm`), including supervised PLM tuning via [LoRA](https://arxiv.org/abs/2106.09685)-based fine-tuning (`--lora`) or [Kermut](https://github.com/petergroth/kermut)-like Gaussian process regression on PLM embeddings and zero-shot scores (`--gauss_opt`, `--gauss_comb`), the graphical user interface ([GUI](#gui)), and the scripts for [ProteinGym](https://proteingym.org/) low-N and supervised cross-validation benchmarking ([scripts/ProteinGym_runs](scripts/ProteinGym_runs)).
