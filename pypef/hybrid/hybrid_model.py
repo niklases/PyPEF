@@ -1837,7 +1837,9 @@ def get_model_and_type(
             else:
                 logger.info(f"Found hybrid model with unknown PLM model {llm_name}...")
                 continue
-            if current_llm.get('llm_storage') == 'lora_adapter':
+            if current_llm.get('llm_storage') == 'pretrained':
+                pass  # No LoRA fine-tuning: the freshly initialized LoRA model is kept (unused)
+            elif current_llm.get('llm_storage') == 'lora_adapter':
                 result = set_peft_model_state_dict(lora_model, current_llm['llm_model'])
                 if result.unexpected_keys:
                     raise RuntimeError(
@@ -1869,8 +1871,8 @@ def plm_source(llm_base_model) -> dict:
 def slim_hybrid_model_for_pickle(model):
     """
     Shallow copy of a hybrid model for pickling that leaves the model itself untouched.
-    Of each PLM only the LoRA adapter weights (a few MB) and the pretrained model's
-    name and revision are kept: the frozen pretrained weights are reloaded when the
+    Of each PLM only the LoRA adapter weights (a few MB; none without LoRA training)
+    and the pretrained model's name and revision are kept: the frozen pretrained weights are reloaded when the
     model is loaded (see get_model_and_type), and the optimizer is not needed for
     predictions. Storing the full models took ~9 GB for ESM+ProSST, and more than
     twice that in RAM while pickling.
@@ -1881,16 +1883,26 @@ def slim_hybrid_model_for_pickle(model):
     slim.abort_cb = None
     if model.llm_keys is not None:
         slim.llm_data = dict(model.llm_data)
+        # Without LoRA training the adapter is still at its initialization and the LoRA
+        # model is never used for predictions, so only the PLM reference is stored.
+        # Missing attribute (models built without __init__): keep the adapter, as before.
+        lora_trained = getattr(model, 'lora_train', True)
         for llm_name in model.llm_keys:
-            logger.info(f"Storing LoRA adapter weights of PLM {llm_name} of the hybrid model...")
             current_llm = dict(model.llm_data[llm_name])
             current_llm['llm_source'] = plm_source(current_llm['llm_base_model'])
-            current_llm['llm_model'] = {
-                k: v.detach().cpu()
-                for k, v in get_peft_model_state_dict(
-                    current_llm['llm_model'], save_embedding_layers=False).items()
-            }
-            current_llm['llm_storage'] = 'lora_adapter'
+            if lora_trained:
+                logger.info(f"Storing LoRA adapter weights of PLM {llm_name} of the hybrid model...")
+                current_llm['llm_model'] = {
+                    k: v.detach().cpu()
+                    for k, v in get_peft_model_state_dict(
+                        current_llm['llm_model'], save_embedding_layers=False).items()
+                }
+                current_llm['llm_storage'] = 'lora_adapter'
+            else:
+                logger.info(f"Storing PLM {llm_name} reference of the hybrid model (no LoRA "
+                            f"fine-tuning: the pretrained weights are reloaded on loading)...")
+                current_llm['llm_model'] = None
+                current_llm['llm_storage'] = 'pretrained'
             current_llm['llm_base_model'] = None
             current_llm['llm_optimizer'] = None
             slim.llm_data[llm_name] = current_llm

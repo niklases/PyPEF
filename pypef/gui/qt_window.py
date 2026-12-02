@@ -2180,7 +2180,34 @@ class MainWidget(QWidget):
             self.end_process()
 
 
+def is_interpreter_invocation(argv) -> bool:
+    """
+    True if the (frozen) GUI binary was started the way a Python interpreter is
+    started, i.e. by a library that spawns workers via ``[sys.executable, ...]``
+    (e.g. torch.compile's compile-worker pool: ``sys.executable .../__main__.py
+    --workers=N ...``). In a PyInstaller build, sys.executable is this GUI binary,
+    which ignores those arguments and would open another main window per worker.
+    The GUI itself takes no command-line arguments.
+    """
+    if len(argv) < 2:
+        return False
+    first = argv[1]
+    return first.startswith('-') or first.endswith(('.py', '.pyc', '.pyz'))
+
+
 def run_app():
+    if getattr(sys, 'frozen', False):
+        import multiprocessing
+        # Lets genuine multiprocessing children of the frozen build run their
+        # task and exit instead of starting the GUI.
+        multiprocessing.freeze_support()
+        if is_interpreter_invocation(sys.argv):
+            sys.stderr.write(
+                "PyPEF GUI: started as a Python interpreter subprocess "
+                f"(arguments: {sys.argv[1:]}), which a frozen build cannot serve. "
+                "Exiting without opening a window.\n"
+            )
+            sys.exit(1)
     app = QApplication([])
     app.setApplicationName("PyPEF")
     app.setApplicationDisplayName("PyPEF GUI")

@@ -109,6 +109,7 @@ def hybrid_with_tiny_esm():
                 param.copy_(torch.randn_like(param))
     model = DCALLMHybridModel.__new__(DCALLMHybridModel)
     model.llm_keys = ['ESM']
+    model.lora_train = True
     model.llm_data = {'ESM': {
         'llm_base_model': base, 'llm_model': lora, 'llm_optimizer': optimizer,
         'llm_tokenizer': tokenizer, 'x_llm': torch.zeros(2, 5, dtype=torch.long),
@@ -162,6 +163,28 @@ def test_hybrid_pickle_stores_only_lora_adapters(tmp_path, monkeypatch, reload_t
     assert reload_tiny_esm == [{'model': 'facebook/esm2_tiny', 'revision': 'abc123'}]
     for before, after in zip(expected, plm_outputs(loaded)):
         torch.testing.assert_close(after, before, rtol=0, atol=0)
+
+
+def test_hybrid_pickle_without_lora_training_stores_no_adapter(tmp_path, monkeypatch, reload_tiny_esm):
+    """Without --lora the adapter is untrained and unused: only the PLM reference is stored,
+    and reloading gives the same pretrained (base) model outputs."""
+    from pypef.hybrid.hybrid_model import get_model_and_type
+    monkeypatch.chdir(tmp_path)
+    model = hybrid_with_tiny_esm()
+    model.lora_train = False
+    expected_base = plm_outputs(model)[0]
+    save_model_to_dict_pickle(model, 'HybridGREMLIN')
+    path = tmp_path / 'Pickles' / 'HYBRIDGREMLINESM'
+    stored = pickle.loads(path.read_bytes())['model'].llm_data['ESM']
+    assert stored['llm_storage'] == 'pretrained'
+    assert stored['llm_model'] is None and stored['llm_base_model'] is None
+    assert stored['llm_source'] == {'model': 'facebook/esm2_tiny', 'revision': 'abc123'}
+
+    loaded, model_type = get_model_and_type(str(path))
+    assert model_type == 'Hybrid_ESM'
+    assert reload_tiny_esm == [{'model': 'facebook/esm2_tiny', 'revision': 'abc123'}]
+    torch.testing.assert_close(plm_outputs(loaded)[0], expected_base, rtol=0, atol=0)
+    assert isinstance(loaded.llm_data['ESM']['llm_model'], torch.nn.Module)
 
 
 def test_hybrid_pickle_old_full_state_dict_format(tmp_path, monkeypatch, reload_tiny_esm):
