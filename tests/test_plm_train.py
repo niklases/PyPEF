@@ -1,15 +1,18 @@
 """plm_train keeps the best epoch's LoRA weights in memory (no model_saves/ files)."""
 import os
+import sys
 from functools import partial
 
 import numpy as np
 import torch
 
-from test_model_pickles import tiny_esm
-from pypef.plm.inference import (
+# --import-mode=importlib (CI pip_specific step) does not put tests/ on sys.path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_model_pickles import tiny_esm  # noqa: E402
+from pypef.plm.inference import (  # noqa: E402
     plm_inference, plm_train, restore_trainable_parameters, snapshot_trainable_parameters
 )
-from pypef.plm.utils import hybrid_corr_mse_loss
+from pypef.plm.utils import hybrid_corr_mse_loss  # noqa: E402
 
 L = 12
 
