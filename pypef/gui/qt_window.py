@@ -1358,6 +1358,7 @@ class MainWidget(QWidget):
                 else:
                     self.end_process()
             elif self.llm == 'esm' and wt_fasta_file:
+                self.version_text.setText("ESM zero shot model inference...")
                 self.cmd = [
                     'hybrid',
                     '--ts', test_set_file,
@@ -1443,6 +1444,7 @@ class MainWidget(QWidget):
                 else:
                     self.end_process()
             elif self.llm == 'esm' and wt_fasta_file:
+                self.version_text.setText("ESM zero shot model inference...")
                 self.cmd = [
                     'hybrid',
                     '--ps', prediction_file,

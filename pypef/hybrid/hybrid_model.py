@@ -2313,7 +2313,8 @@ def performance_ls_ts(
                     wt_input_ids=plm_dict['esm']['wt_input_ids'],
                     attention_mask=plm_dict['esm']['llm_attention_mask'],
                     model=plm_dict['esm']['llm_base_model'],
-                    device=device
+                    device=device,
+                    verbose=True
                 ).detach().cpu().numpy()
             elif plm_name == 'prosst':
                 logger.info("Zero-shot PLM inference using ProSST...")
@@ -2324,7 +2325,8 @@ def performance_ls_ts(
                     attention_mask=plm_dict['prosst']['llm_attention_mask'],
                     model=plm_dict['prosst']['llm_base_model'],
                     wt_structure_input_ids=plm_dict['prosst']['wt_structure_input_ids'],
-                    device=device
+                    device=device,
+                    verbose=True
                 ).detach().cpu().numpy()
             elif plm_name == 'pmpnn':
                 if pdb_file is None or wt_seq is None:
@@ -2446,7 +2448,8 @@ def predict_ps(
                             wt_input_ids=plm_dict['esm']['wt_input_ids'],
                             attention_mask=plm_dict['esm']['llm_attention_mask'],
                             model=plm_dict['esm']['llm_base_model'],
-                            device=device
+                            device=device,
+                            verbose=True
                         ).cpu()
                     elif plm_name == 'prosst':
                         logger.info("Zero-shot PLM inference using ProSST...")
@@ -2457,7 +2460,8 @@ def predict_ps(
                             attention_mask=plm_dict['prosst']['llm_attention_mask'],
                             model=plm_dict['prosst']['llm_base_model'],
                             wt_structure_input_ids=plm_dict['prosst']['wt_structure_input_ids'],
-                            device=device
+                            device=device,
+                            verbose=True
                         ).cpu()
                     elif plm_name == 'pmpnn':
                         ys_pred = score_sequences_from_probs(pmpnn_log_probs, sequences, wt_seq)
@@ -2525,7 +2529,9 @@ def predict_ps(
                     tokenized_sequences=plm_dict['esm']['x_llm'],
                     attention_mask=plm_dict['esm']['llm_attention_mask'],
                     wt_input_ids=plm_dict['esm']['wt_input_ids'],
-                    model=plm_dict['esm']['llm_base_model']
+                    model=plm_dict['esm']['llm_base_model'],
+                    device=device,
+                    verbose=True
                 ).detach().cpu().numpy()
             elif plm_name == 'prosst':
                 logger.info("Zero-shot PLM inference using ProSST...")
@@ -2536,7 +2542,8 @@ def predict_ps(
                     wt_input_ids=plm_dict['prosst']['wt_input_ids'],
                     model=plm_dict['prosst']['llm_base_model'],
                     wt_structure_input_ids=plm_dict['prosst']['wt_structure_input_ids'],
-                    device=device
+                    device=device,
+                    verbose=True
                 ).detach().cpu().numpy()
             elif plm_name == 'pmpnn':
                 ys_pred = score_sequences_from_probs(pmpnn_log_probs, sequences, wt_seq)

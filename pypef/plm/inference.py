@@ -503,10 +503,10 @@ def plm_inference(
                 f"(size={batch_size}) processing ({device.upper()})")
     elif extract_conditional_aa_prob:
         desc = (f"PLM {model_name} inference: AA probabilities batch (size={batch_size}) "
-                f"processing ({device.upper()})'")
+                f"processing ({device.upper()})")
     else:
         desc = (f"PLM {model_name} inference: {inference_type} batch (size={batch_size}) "
-                f"processing ({device.upper()})'")
+                f"processing ({device.upper()})")
 
     if mask_token_id is not None:
         model_kwargs["mask_token_id"] = mask_token_id
