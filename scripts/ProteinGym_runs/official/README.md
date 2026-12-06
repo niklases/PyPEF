@@ -65,5 +65,5 @@ python pgym_official_performance.py \
 ```
 Writes the official summary tables and `violin_Spearman.png` (per-DMS Spearman distributions per CV scheme, models in official rank order) to the output folder.
 `--baselines_only` reproduces the published leaderboard (sanity check).
-Only Spearman is comparable: the MSE of PyPEF is computed on raw, not normalized, DMS scores.
+MSE: PyPEF's targets and predictions are standardized per CV fold with the training folds' std, as the baselines' targets are (e.g. Kermut `standardize: true`).
 

@@ -15,8 +15,9 @@ Steps:
 
 The official script needs results for all three CV schemes per DMS, so only DMS with
 results for all schemes are evaluated (all models, incl. baselines, on the same subset).
-Note: MSE of PyPEF is computed on raw DMS_score values, while ProteinGym uses
-normalized targets, so only Spearman is comparable.
+MSE: the baselines' targets are standardized per CV fold with the mean/std of the training
+folds (e.g. Kermut's `standardize: true`), so PyPEF's raw DMS_score targets and predictions are
+standardized the same way (training folds = all other folds of the DMS) before the pooled MSE.
 """
 
 import argparse
@@ -52,9 +53,20 @@ def get_pypef_scores(llm, model_name, scores_dir):
                 'fold_variable_name': cv_scheme,
                 # Pooled over all folds, like ProteinGym's merge_supervised.py
                 'Spearman': df['y'].corr(df['y_pred'], method='spearman'),
-                'MSE': ((df['y'] - df['y_pred']) ** 2).mean(),
+                'MSE': fold_standardized_mse(df),
             })
     return pd.DataFrame(rows)
+
+
+def fold_standardized_mse(df):
+    """Pooled MSE after standardizing y and y_pred per test fold with the mean/std (ddof=1)
+    of the training folds, as the ProteinGym baselines do with their targets."""
+    sq_err = []
+    for fold in df['fold'].unique():
+        test = df['fold'] == fold
+        std = df.loc[~test, 'y'].std()  # the training-fold mean cancels in y - y_pred
+        sq_err.append(((df.loc[test, 'y'] - df.loc[test, 'y_pred']) / std) ** 2)
+    return pd.concat(sq_err).mean()
 
 
 def get_baseline_scores(proteingym_dir):
