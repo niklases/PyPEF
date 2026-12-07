@@ -67,3 +67,6 @@ Writes the official summary tables and `violin_Spearman.png` (per-DMS Spearman d
 `--baselines_only` reproduces the published leaderboard (sanity check).
 MSE: PyPEF's targets and predictions are standardized per CV fold with the training folds' std, as the baselines' targets are (e.g. Kermut `standardize: true`).
 
+<p align="center">
+    <img src="https://raw.githubusercontent.com/niklases/PyPEF/main/.github/imgs/violin_Spearman.png" alt="drawing" width="500"/>
+</p>
