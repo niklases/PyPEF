@@ -549,6 +549,11 @@ Third-party dependencies, algorithms, and repositories used within PyPEF are cre
 * **License:** THE BEER-WARE LICENSE (Revision 42)
 * **Usage:** Utilized for Direct Coupling Analysis (DCA) and co-evolutionary contact prediction.
 
+### 5. Kermut
+* **Author / Repository:** [petergroth/kermut](https://github.com/petergroth/kermut) (Groth et al., *Kermut: Composite kernel regression for protein variant effects*, NeurIPS 2024)
+* **License:** MIT License
+* **Usage:** Adapted composite-kernel Gaussian process regression (`pypef/gaussian_process/kermut`), used by `--gauss_opt`.
+
 
 <a name="Citation"></a>
 ## Citation

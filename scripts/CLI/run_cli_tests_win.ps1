@@ -890,7 +890,10 @@ ExitOnExitCode
 Write-Host
 # --pmpnn_cond_probs reuses precomputed conditional log probabilities. No CLI flag writes that NPZ
 # (run_protein_mpnn_conditional(save_npz_files=...) is not exposed), so it is created via the API here.
+# (EAP 'Continue': tqdm writes to STDERR, which PS 5.1 turns into a terminating NativeCommandError under 'Stop')
+$ErrorActionPreference = 'Continue'
 python -c "import numpy as np; from pypef.plm.pmpnn.get_cond_probs import run_protein_mpnn_conditional; np.savez('pmpnn_cond_probs.npz', **run_protein_mpnn_conditional('GFP_AEQVI.pdb', seed=42))"
+$ErrorActionPreference = 'Stop'
 ExitOnExitCode
 Write-Host
 pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --pmpnn_cond_probs pmpnn_cond_probs.npz --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb
