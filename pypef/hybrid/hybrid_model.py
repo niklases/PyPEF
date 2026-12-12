@@ -1846,7 +1846,7 @@ def get_model_and_type(
                         f"Stored {llm_name} LoRA weights do not match the PLM: "
                         f"{result.unexpected_keys[:5]}..."
                     )
-            else:  # Files saved before v0.5.1 hold the full PLM state dictionaries
+            else:  # Files saved before v0.6.0 hold the full PLM state dictionaries
                 base_model.load_state_dict(current_llm['llm_base_model'])
                 lora_model.load_state_dict(current_llm['llm_model'])
             base_model.eval()

@@ -188,7 +188,7 @@ def test_hybrid_pickle_without_lora_training_stores_no_adapter(tmp_path, monkeyp
 
 
 def test_hybrid_pickle_old_full_state_dict_format(tmp_path, monkeypatch, reload_tiny_esm):
-    """Files saved before v0.5.1 store the full base and LoRA model state dicts."""
+    """Files saved before v0.6.0 store the full base and LoRA model state dicts."""
     from pypef.hybrid.hybrid_model import get_model_and_type
     monkeypatch.chdir(tmp_path)
     model = hybrid_with_tiny_esm()
