@@ -59,21 +59,43 @@ def _set_seeds(seed: int, use_deterministic_algorithms: bool = True):
         torch.backends.cudnn.benchmark = False
 
 
-def ols_align(y_true: torch.Tensor, y_pred: torch.Tensor, return_slope_intercept: bool = True) -> torch.Tensor:
+def ols_align(
+        y_true: torch.Tensor,
+        y_pred: torch.Tensor,
+        return_slope_intercept: bool = True,
+        min_rel_slope: float = 1e-3
+) -> torch.Tensor:
     """
-    Applies Ordinary Least Squares (OLS) linear regression scaling to y_pred 
+    Applies Ordinary Least Squares (OLS) linear regression scaling to y_pred
     to match the scale/shift of y_true, minimizing MSE without changing ranks.
+
+    The slope is kept positive, so the ranking of y_pred is never reversed: if y_pred
+    does not correlate positively with y_true (OLS slope <= 0, e.g. on a small
+    weight-fitting set), the slope is set to min_rel_slope * std(y_true) / std(y_pred).
+    The scaled predictions then are close to the mean of y_true (about the MSE of
+    a constant prediction) and keep the ranking of y_pred.
     """
     mean_true = y_true.mean(dim=-1, keepdim=True)
     mean_pred = y_pred.mean(dim=-1, keepdim=True)
-    
+
     pred_centered = y_pred - mean_pred
     true_centered = y_true - mean_true
-    
+
     cov = (pred_centered * true_centered).sum(dim=-1, keepdim=True)
     var_pred = (pred_centered ** 2).sum(dim=-1, keepdim=True).clamp(min=1e-8)
-    
+
     slope = cov / var_pred
+    min_slope = min_rel_slope * torch.sqrt(
+        (true_centered ** 2).sum(dim=-1, keepdim=True) / var_pred
+    ).clamp(min=1e-12)
+    if bool((slope < min_slope).any()):
+        logger.warning(
+            "Hybrid ensemble prediction does not correlate positively with the targets "
+            "of the weight-fitting set (OLS slope "
+            f"{', '.join(f'{s:.3g}' for s in slope.flatten().tolist())}): keeping a "
+            "small positive slope instead, so that the ranking is not reversed."
+        )
+        slope = torch.maximum(slope, min_slope)
     intercept = mean_true - slope * mean_pred
 
     if return_slope_intercept:

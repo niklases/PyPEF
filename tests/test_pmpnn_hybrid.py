@@ -584,3 +584,47 @@ def test_lora_without_lora_capable_plm_warns(caplog):
     with caplog.at_level('WARNING', logger='pypef.hybrid.hybrid_model'):
         DCALLMHybridModel(x, y, lora_train=False, **kwargs)
     assert 'LoRA fine-tuning was requested' not in caplog.text
+
+
+def test_ols_align_never_reverses_ranking():
+    """OLS rescaling keeps the ranking; a negative slope would reverse every prediction."""
+    from scipy.stats import spearmanr
+    from pypef.plm.utils import ols_align
+    rng = np.random.default_rng(3)
+    y_true = torch.tensor(rng.normal(loc=2.0, size=60), dtype=torch.float64)
+    y_pos = 3.0 * y_true + torch.tensor(rng.normal(size=60))
+    # Positively correlated: ordinary OLS fit
+    aligned, slope, intercept = ols_align(y_true, y_pos)
+    yc, pc = y_true - y_true.mean(), y_pos - y_pos.mean()
+    assert float(slope) == pytest.approx(float((yc * pc).sum() / (pc ** 2).sum()))
+    # Anti-correlated (or uncorrelated) predictions: small positive slope, ranking kept,
+    # predictions close to the target mean
+    # (the second one is tiny-scale and offset, as after weights collapsed towards zero)
+    for y_pred in (-y_pos, 5.0 - 1e-5 * y_pos):
+        aligned, slope, intercept = ols_align(y_true, y_pred)
+        assert float(slope) > 0
+        assert spearmanr(aligned.numpy(), y_pred.numpy())[0] == pytest.approx(1.0)
+        assert float((aligned - y_true.mean()).abs().max()) < 0.05 * float(y_true.std())
+
+
+def test_torch_ensemble_weights_keep_positive_ols_slope():
+    """
+    If all predictors anti-correlate with the weight-fitting targets, the softplus weights shrink
+    towards zero; the OLS step must not then flip the sign of the ensemble prediction
+    (seen for GCN4_YEAST_Staller_2018 with 200 training variants).
+    """
+    rng = np.random.default_rng(7)
+    sequences = ['CC', 'AD', 'CD'] * 8
+    x = rng.normal(size=(24, 2))
+    y = rng.normal(size=24)
+    model = DCALLMHybridModel(
+        x, y, x_dca_wt=np.zeros(2), sequences=sequences, wt_sequence='AC', device='cpu',
+        ridge_alphas=np.array([1.]), batch_size=1, seed=7, use_dca_ridge=True,
+    )
+    p1 = rng.normal(size=40)
+    p2 = p1 + 0.3 * rng.normal(size=40)
+    y_anti = -(p1 + p2) + 0.1 * rng.normal(size=40)
+    model.betas_str = ''
+    betas = model.optimize_ensemble_weights_torch(y_anti, p1, p2)
+    assert np.all(betas >= 0)
+    assert model.ols_slope > 0
