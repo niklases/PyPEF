@@ -174,6 +174,15 @@ Set them as well when you reproduce a CI failure. If a change intentionally move
 performance, update the golden value in the test and say so in the commit message. Don't
 loosen tolerances to make a test pass.
 
+`mklsts` splits are seeded: `--ls_proportion`, `--numrnd` and the five-fold `--random`
+splits all follow `--seed` (default 42), so repeated runs give identical LS/TS files.
+
+On a GPU, identical results are only expected within one environment. ProSST's structure
+quantizer is `torch.compile`d, so its numerics depend on the Triton version: Triton 3.10
+flips the default of `TRITON_DEFAULT_FP_FUSION` from enabled to disabled. The Dockerfile
+pins `TRITON_DEFAULT_FP_FUSION=1`; set it for GPU runs outside the container too when you
+compare Spearman values across machines or torch versions.
+
 ## Conventions
 
 - Every PyPEF module (other than `__init__.py`; vendored code is exempt) starts with the header:

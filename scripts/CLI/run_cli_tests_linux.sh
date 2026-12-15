@@ -582,7 +582,7 @@ $pypef hybrid --ts TS.fasl --plm prosst --wt P42212_F64L.fasta --pdb GFP_AEQVI.p
 echo
 
 # 0.4.0 features: hybrid DCA-LLM modeling
-$pypef mklsts -i avGFP.csv -w P42212_F64L.fasta --ls_proportion 0.02
+$pypef mklsts -i avGFP.csv -w P42212_F64L.fasta --ls_proportion 0.02 --seed 42
 echo
 $pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm esm
 echo

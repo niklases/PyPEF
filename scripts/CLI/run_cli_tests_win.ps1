@@ -799,7 +799,7 @@ ExitOnExitCode
 Write-Host
 
 # 0.4.0 features: hybrid DCA-LLM modeling
-pypef mklsts -i avGFP.csv -w P42212_F64L.fasta --ls_proportion 0.02
+pypef mklsts -i avGFP.csv -w P42212_F64L.fasta --ls_proportion 0.02 --seed 42
 ExitOnExitCode
 Write-Host
 pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm esm

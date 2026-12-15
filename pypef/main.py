@@ -110,7 +110,7 @@ Helpful commands for data conversion
 -----------------------------------------------
 Creation of learning and test sets - splitting CSV variant-fitness data:
         pypef mklsts --wt WT_FASTA --input CSV_FILE
-            [--drop THRESHOLD] [--numrnd NUMBER]
+            [--drop THRESHOLD] [--numrnd NUMBER] [--ls_proportion LS_PROPORTION] [--seed SEED]
 
 Creation of prediction sets from CSV data (using single-substituted variant data):
         pypef mkps --wt WT_FASTA --input CSV_FILE
@@ -133,7 +133,7 @@ Usage:
         [--random] [--modulo] [--cont] [--plot]
         [--drop THRESHOLD] [--sep CSV_COLUMN_SEPARATOR] [--mutation_sep MUTATION_SEPARATOR]
         [--numrnd NUMBER] [--ls_proportion LS_PROPORTION] [--fitness_key FITNESS_KEY]
-        [--variant_key VARIANT_KEY] [--sequence_key SEQUENCE_KEY]
+        [--variant_key VARIANT_KEY] [--sequence_key SEQUENCE_KEY] [--seed SEED]
     pypef mkps --wt WT_FASTA [--input CSV_FILE]
         [--drop THRESHOLD] [--ssm] [--drecomb] [--trecomb] [--qarecomb] [--qirecomb]
         [--ddiverse] [--tdiverse] [--qdiverse]
@@ -238,7 +238,8 @@ Options:
   --label                           Label the plot instances [default: False].
   -l --ls LEARNING_SET              Input learning set in .fasta format.
   --ls_proportion LS_PROPORTION     Proportion of the learning (training) set to the total dataset size (training +
-                                    testing); float, e.g., 0.8.
+                                    testing); float, e.g., 0.8. The resulting random split is reproducible
+                                    for a given --seed.
   --plm PLM                         PLM(s) to use for hybrid modeling next to DCA (options are 'ESM', 'PMPNN' and
                                     'ProSST'). Multiple PLMs can be combined via '+', ',', or whitespace,
                                     e.g. --plm esm+prosst+pmpnn for DCA+ESM+ProSST+PMPNN.
@@ -283,7 +284,9 @@ Options:
   -s --save NUMBER                  Number of models to be saved as pickle files [default: 5].
   --seed SEED                       Random seed for reproducible hybrid modeling (train/validation
                                     split for beta adjustment and the differential-evolution ensemble
-                                    weight optimization) and PMPNN decoding [default: 42].
+                                    weight optimization), PMPNN decoding, and the random mklsts
+                                    learning/test set splits (--ls_proportion, --numrnd, --random)
+                                    [default: 42].
   --sep CSV_COLUMN_SEPARATOR        CSV Column separator [default: ;].
   --show                            Show achieved model performances from Model_Results.txt.
   --sort METRIC_INT                 Rank models based on metric {1: R^2, 2: RMSE, 3: NRMSE,
