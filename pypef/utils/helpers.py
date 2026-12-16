@@ -1,6 +1,9 @@
 # PyPEF - Pythonic Protein Engineering Framework
 # https://github.com/niklases/PyPEF
 
+import logging
+logger = logging.getLogger('pypef.utils.helpers')
+
 import os
 import shutil
 import subprocess
@@ -31,12 +34,51 @@ else:
     ray_conditional_decorator = ConditionalDecorator(None, False)
 
 
+_warned_about_unused_gpu = False
+
+
+def warn_if_gpu_is_not_usable():
+    """
+    Warns once if an NVIDIA GPU is present but torch cannot use it, which otherwise
+    only shows up as PLM/DCA computations silently running (much slower) on the CPU.
+    The most common cause is a CPU-only torch wheel: on Windows, PyPI's default torch
+    wheel ships without CUDA, so torch has to be installed from the PyTorch index.
+    """
+    global _warned_about_unused_gpu
+    if _warned_about_unused_gpu:
+        return
+    _warned_about_unused_gpu = True
+    try:
+        gpu_name, driver_version = get_nvidia_gpu_info_pynvml()
+    except Exception:  # no NVML/driver at all, or no GPU: running on CPU is expected
+        return
+    if gpu_name == "NVMLError":
+        return
+    if torch.version.cuda is None:
+        logger.warning(
+            f"Found an NVIDIA GPU ({gpu_name}, driver {driver_version}), but the "
+            f"installed torch ({torch.__version__}) is a CPU-only build without CUDA "
+            f"support, so all computations run on the CPU. For GPU support, reinstall "
+            f"torch from the PyTorch index, e.g.: pip install torch --index-url "
+            f"https://download.pytorch.org/whl/cu132 --force-reinstall"
+        )
+    else:
+        logger.warning(
+            f"Found an NVIDIA GPU ({gpu_name}, driver {driver_version}) and a torch "
+            f"build for CUDA {torch.version.cuda} ({torch.__version__}), but "
+            f"torch.cuda.is_available() is False, so all computations run on the CPU. "
+            f"The driver is likely too old for this CUDA version; see "
+            f"https://pytorch.org/get-started/locally/ for a matching torch build."
+        )
+
+
 def get_device():
-    return (
-        "cuda" if torch.cuda.is_available() 
-        else "mps" if torch.backends.mps.is_available() 
-        else "cpu"
-    )
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    warn_if_gpu_is_not_usable()
+    return "cpu"
 
 
 def get_vram(verbose: bool = True):
