@@ -45,6 +45,12 @@ _collect_all_pkgs = [
     'adjustText',
     'schema',
     'Bio',              # biopython
+    # transformers >= 5 imports `kernels` at import time whenever it is
+    # installed (integrations/hub_kernels.py, guarded by is_kernels_available()),
+    # and kernels reads _internals/python_depends.json next to its own module at
+    # import time. Without that data file the frozen GUI dies on startup with
+    # "Cannot load dependency data, is `kernels` correctly installed?".
+    'kernels',
 ]
 for _pkg in _collect_all_pkgs:
     _d, _b, _h = collect_all(_pkg)
