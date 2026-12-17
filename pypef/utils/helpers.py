@@ -6,6 +6,7 @@
 import logging
 logger = logging.getLogger('pypef.utils.helpers')
 
+import functools
 import os
 import shutil
 import subprocess
@@ -74,9 +75,37 @@ def warn_if_gpu_is_not_usable():
         )
 
 
+@functools.lru_cache(maxsize=1)
+def cuda_runs_kernels() -> bool:
+    """
+    Returns False (and warns) if the installed torch build has no kernels for the GPU,
+    e.g. a Pascal GPU with a cu132 build. torch.cuda.is_available() is True there, but
+    every computation fails with "no kernel image is available for execution on the
+    device". Other errors are raised, as they do not mean that the GPU is unsupported.
+    Only call this if torch.cuda.is_available(). Checked once per process.
+    """
+    try:
+        (torch.zeros(1, device='cuda') + 1).item()  # forces a real kernel launch
+    except torch.cuda.OutOfMemoryError:
+        return True  # a fully occupied GPU is still a supported one
+    except RuntimeError as e:
+        # 209: cudaErrorNoKernelImageForDevice (older torch versions only give the text)
+        unsupported_gpu = getattr(e, 'error_code', None) == 209 or 'no kernel image' in str(e)
+        if not unsupported_gpu:
+            raise
+        logger.warning(
+            f"The installed torch ({torch.__version__}) does not support this GPU "
+            f"({torch.cuda.get_device_name(0)}), so all computations run on the CPU. "
+            f"Older GPUs need a torch build for an older CUDA version, e.g.: pip install "
+            f"torch --index-url https://download.pytorch.org/whl/cu126 --force-reinstall"
+        )
+        return False
+    return True
+
+
 def get_device():
     if torch.cuda.is_available():
-        return "cuda"
+        return "cuda" if cuda_runs_kernels() else "cpu"
     if torch.backends.mps.is_available():
         return "mps"
     warn_if_gpu_is_not_usable()

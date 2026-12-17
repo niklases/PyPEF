@@ -33,7 +33,7 @@ def prepare_kermut_inputs(
     Handles internal structural alignment constraints using Kermut's specific Tokenizer.
     """
     if device is None:
-        device == get_device()
+        device = get_device()
     tokenizer = Tokenizer()
     x_kermut_toks = torch.stack([tokenizer(seq) for seq in seqs]).float()
     inputs = (x_kermut_toks.to(device), x_embed.to(device), x_zero_shot.to(device))
