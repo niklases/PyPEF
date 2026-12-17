@@ -289,6 +289,14 @@ compare Spearman values across machines or torch versions.
   hard-coded separators. Parallel code (`pathos`, `ml/parallelization.py`) also has to
   work under Windows' spawn start method.
 - GPU is optional everywhere: fall back to CPU when CUDA is unavailable.
+- `pypef/plm/__init__.py` replaces `torch.cuda.is_current_stream_capturing` with a
+  constant `False` when CUDA is unavailable. Don't remove it or move it behind the
+  transformers calls: with a CUDA build of torch and no usable NVIDIA driver, the
+  original call kills the process on Windows (access violation, not catchable).
+- The `--extra-index-url` in `requirements.txt` decides whether CI tests a CPU or a CUDA
+  build of torch. pip takes the highest version across PyPI and that index, so an
+  outdated index silently gives Windows the CPU build. Check the `torch-...` version in
+  the CI install log after changing it.
 - Trained models are pickled and written to `Pickles/` in the current working directory.
   PLM/LoRA training keeps its best weights in memory and writes no `model_saves/`
   checkpoints (`tests/test_plm_train.py`). Keep

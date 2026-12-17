@@ -51,6 +51,8 @@ A quick installation of the PyPEF command line framework using PyPI for Linux an
 ```bash
 # For GPU support (e.g., using CUDA 13.2, see requirements section below):
 pip install torch --index-url https://download.pytorch.org/whl/cu132  # --force-reinstall
+# Or, without an NVIDIA GPU, the smaller CPU build is sufficient:
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -U pypef
 ```
 
@@ -334,6 +336,8 @@ python3 -m pip install -r requirements.txt
 python3 -m pip install -e .
 ```
 
+Without an NVIDIA GPU, you can run `python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu` before these commands to get the smaller CPU build of PyTorch, which is then kept.
+
 The first command installs the required packages and the second PyPEF itself, which provides the `pypef` command. If you only install the requirements, run PyPEF from the repository root as `python3 run.py` instead of `pypef`.
 
 To run the tutorial after installing required packages, open a Jupyter notebook. If you have installed Anaconda, Jupyter notebook and other commonly used packages for scientific computing and data science should be already installed in Python. If not, you can also install Jupyter via `python3 -m pip install ipython jupyter`. To use the pypef environment as a specified kernel inside the Jupyter notebook, you need to install `ipykernel` and set the kernel name:
@@ -424,7 +428,7 @@ $env:PYTHONPATH="C:\Users\name\path\to\PyPEF-main"
 ```
 export PYTHONPATH="${PYTHONPATH}:/home/name/path/to/PyPEF-main"
 ```
-Installing the requirements:<br>
+Installing the requirements (without an NVIDIA GPU, optionally run `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu` first to get the smaller CPU build of PyTorch):<br>
 &nbsp;&nbsp;Windows (PowerShell)
 ```
 python -m pip install -r requirements.txt
