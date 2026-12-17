@@ -43,6 +43,9 @@ REQUIRED_DATA_FILES = [
     "pypef/plm/pmpnn/vanilla_model_weights/v_48_020.pt",
     "pypef/plm/pmpnn/soluble_model_weights/v_48_020.pt",
     "pypef/plm/pmpnn/LICENSE",
+    "pypef/gaussian_process/kermut/LICENSE",
+    "pypef/plm/prosst_structure/LICENSE_pytorch_scatter",
+    "pypef/plm/prosst_structure/LICENSE_prosst_66a0f16",
 ]
 
 

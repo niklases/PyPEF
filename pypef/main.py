@@ -1,5 +1,7 @@
 # PyPEF - Pythonic Protein Engineering Framework
 # https://github.com/niklases/PyPEF
+# SPDX-FileCopyrightText: 2021-2026 Niklas Siedhoff
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 # docstring for argument parsing using docopts
 """
@@ -279,7 +281,8 @@ Options:
   --regressor TYPE                  Type of regression (R.) to use, options: PLS CV R.: pls,
                                     PLS LOOCV R.: pls_loocv, Random Forest CV R.: rf, SVM CV R.: svr,
                                     MLP CV R.: mlp, Ridge CV R.: ridge (or l2),
-                                    LassoLars CV R.: lassolars (or l1) [default: pls].
+                                    Lasso CV R.: lasso (or l1),
+                                    ElasticNet CV R.: elasticnet (or l1l2) [default: pls].
   --rnd_splits RND_SPLITS           Number of random splits for Low N testing [default: 5].
   -s --save NUMBER                  Number of models to be saved as pickle files [default: 5].
   --seed SEED                       Random seed for reproducible hybrid modeling (train/validation

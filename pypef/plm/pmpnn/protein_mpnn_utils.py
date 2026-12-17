@@ -1,5 +1,8 @@
 # PyPEF - Pythonic Protein Engineering Framework
 # https://github.com/niklases/PyPEF
+# SPDX-FileCopyrightText: 2022 Justas Dauparas
+# SPDX-FileCopyrightText: 2021-2026 Niklas Siedhoff
+# SPDX-License-Identifier: MIT AND GPL-3.0-or-later
 
 # ProteinMPNN autoregressive model inference
 # Adapted ProteinMPNN code used under MIT license

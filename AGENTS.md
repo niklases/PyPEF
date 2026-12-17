@@ -37,8 +37,9 @@ Package data shipped in the wheel is listed under `[tool.setuptools.package-data
 ## Setup
 
 ```bash
-pip install -r requirements.txt     # CUDA torch via the cu128 extra index, plus pytest etc.
-pip install -e .[gui]               # optional: editable install with the GUI
+pip install -r requirements.txt     # CUDA torch via the cu132 extra index, plus pytest etc.
+pip install -e .                    # adds the `pypef` command; requirements.txt alone does not
+pip install -e .[gui]               # the same plus the optional Qt GUI
 ```
 
 PLM tests download models from the Hugging Face Hub. Set `HF_TOKEN` to avoid rate limits.
@@ -162,6 +163,88 @@ judge model quality. Hybrid training (`-l`) needs DCA parameters (`--params`). O
 planned for a future version: don't treat the "No provided model. Specify a model for
 DCA-based encoding." error as a bug, and don't work around it unless asked.
 
+## Running PyPEF on new data
+
+The checks above use the bundled example sets. For a user's own dataset the input
+contract matters more than the command names; user-facing docs are
+[Running Examples](README.md#running-examples) and
+[Preprocessing for DCA-based Sequence Encoding](README.md#preprocessing-for-dca-based-sequence-encoding)
+in the README. Collected here is what actually breaks runs.
+
+### Input contract
+
+- **Wild type**: a single-record FASTA (`--wt`). Every variant position is interpreted
+  against this sequence, so it defines the numbering of the whole run.
+- **Variant-fitness CSV** (`--input`): variant in the first column, fitness in the
+  second, unless `--variant_key` / `--fitness_key` name them; further columns are
+  ignored. The column separator defaults to `;` (`--sep`), but the reader retries
+  `;`, `,` and tab, so a comma CSV usually needs no flag (`datasets/ANEH` is
+  comma-separated, `datasets/AVGFP` semicolon-separated). Note that `--sep` is only
+  forwarded by `mklsts`; `mkps`, `encode` and `directevo --usecsv` call `drop_rows`
+  without it and rely on that detection. Substitutions within one
+  variant are joined by `/` (`--mutation_sep`), e.g. `L215F/R219S`. The unmutated
+  reference row is named `WT` or `WILD_TYPE`. The wild-type residue may be omitted
+  (`215F` for `L215F`); PyPEF fills it in from the `--wt` sequence.
+- **Positions are 1-based with respect to the `--wt` sequence** and the stated
+  wild-type residue must match it, else:
+  `RuntimeError: Position of amino acids in given sequence does not match the given
+  positions in the input data!`. This is the most frequent failure on new data.
+  Fix the data, not the code:
+  - `pypef shift_pos --input data.csv --offset 25` subtracts 25 from every position
+    (construct numbered from a different start, cleaved signal peptide, missing
+    initiator Met, ...),
+  - `pypef reformat_csv --input data.csv --sep , --mutation_sep ,` rewrites separators
+    to the default `;` / `/` (identical to `shift_pos --offset 0`).
+
+    Both write `<input>_new.csv` with the columns `variant;fitness`, and both require
+    the full `L215F` form (a bare `215F` is misparsed).
+- Rows with a non-numeric fitness, a fitness below `--drop THRESHOLD`, or an
+  unparsable variant are dropped; the count is logged. A dataset that silently
+  shrinks is almost always a wrong `--mutation_sep`.
+
+### What the data-prep commands write (into the current directory)
+
+| Command | Output |
+|---------|--------|
+| `mklsts` | `LS.fasl`, `TS.fasl`; `--numrnd N` adds `LS_default_random_<i>.fasl` / `TS_default_random_<i>.fasl`; `--random` / `--modulo` / `--cont` add `LS_<technique>_<1..5>.fasl` / `TS_<technique>_<1..5>.fasl` |
+| `mkps --input data.csv` | `data_prediction_set.fasta` |
+| `mkps --ssm` | `ssm_singles.fasta` (needs no CSV) |
+| `mkps --drecomb` / `--ddiverse` / ... | one folder per level, `Recomb_Double_Split/`, `Diverse_Double_Split/`, ..., predicted with `--pmult` |
+| `encode` | the encoded CSV that `ml`/`hybrid` `low_n` and `extrapolation` consume |
+| `param_inference --msa ...` | `Pickles/GREMLIN`, referred to afterwards as `--params GREMLIN` |
+
+Modeling runs add `Pickles/<MODEL>`, `Model_Results.txt`, plots, and, for `--ps` / `--pmult`
+runs, `Predictions_<model>_<prediction set>.txt`.
+
+### What each route needs
+
+| Route | Requirements |
+|-------|--------------|
+| `ml -e onehot` / `-e aaidx` | learning and test set only |
+| `ml -e dca`, and any `hybrid` **training** (`--ls`) | DCA parameters: `--params GREMLIN` after `param_inference`, or a plmc `--params *.params` |
+| `--plm esm` | model download from the Hugging Face Hub (`HF_TOKEN` against rate limits) |
+| `--plm prosst`, `--plm pmpnn`, `--pmpnn`, `--gauss_opt` | additionally `--pdb` and `--wt`; the PDB residue numbering must agree with the wild-type sequence |
+| an MSA for `param_inference` | built by the user: jackhmmer against e.g. UniRef100, then `pypef sto2a2m --sto FILE` (see the README section linked above) |
+
+Zero-shot scoring (`--ts` / `--ps` with `--plm`, or `predict_ssm`) needs no learning
+set and no DCA parameters. Supervised hybrid training with a PLM but *without* DCA
+parameters is a known limitation, see [Quick CLI checks](#quick-cli-checks).
+
+### Minimal chain for a fresh dataset
+
+```bash
+# DCA + ESM hybrid model from my_variants.csv and my_wt.fasta, plus an MSA my_msa.a2m
+pypef mklsts --wt my_wt.fasta --input my_variants.csv --ls_proportion 0.8 --seed 42
+pypef param_inference --msa my_msa.a2m --wt my_wt.fasta --opt_iter 100
+pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --wt my_wt.fasta --plm esm
+# predict new variants with the pickled model
+pypef mkps --wt my_wt.fasta --input my_candidates.csv
+pypef hybrid --model HYBRIDGREMLIN --params GREMLIN --ps my_candidates_prediction_set.fasta
+```
+
+Without an MSA, drop `param_inference` and use `pypef ml -e onehot` for the supervised
+part, or score zero-shot only with `pypef hybrid --ts TS.fasl --plm esm --wt my_wt.fasta`.
+
 ## Reproducibility
 
 Several tests compare seeded runs or check golden values such as Spearman rho. CI sets:
@@ -204,8 +287,19 @@ compare Spearman values across machines or torch versions.
   covers this.
 - When you add a CLI flag, also cover it in the GUI (`pypef/gui/qt_window.py`) if it is
   user-facing, and add it to the CLI smoke-test scripts where it makes sense.
-- Bundled third-party code (ProteinMPNN, ProSST, Kermut) keeps its license. See the
-  Licenses section of the README.
+- Bundled third-party code (ProteinMPNN, ProSST, Kermut, PyTorch Scatter, EVmutation)
+  and data (the 566 AAindex files) keep their license. See the Licenses section of the README. Every source file carries
+  `SPDX-License-Identifier`; use the upstream license for vendored code and
+  `GPL-3.0-or-later` for PyPEF's own, and ship the upstream notice (as
+  `pypef/plm/pmpnn/LICENSE` and `pypef/gaussian_process/kermut/LICENSE` do) when the
+  license requires it, wiring it into `package-data`, `license-files`, `MANIFEST.in`
+  and `tests/cli/test_wheel_packaging.py`.
+- **Do not re-sync the vendored ProSST files**
+  (`plm/prosst_structure/quantizer.py`, `encoder/gvp.py`, `encoder/layer.py`) from
+  current upstream. They were taken in February 2025 from commit `66a0f16`, which was
+  GPL-3.0; ProSST has since relicensed to CC BY-NC-ND 4.0 (`LICENSE.txt` on `main`),
+  which forbids derivative works and commercial use and cannot be combined with
+  PyPEF's GPLv3. The snapshot commit pinned in the README is therefore load-bearing.
 
 ## Git
 

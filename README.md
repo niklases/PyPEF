@@ -4,6 +4,7 @@
     - [GUI](#gui)
     - [Setup and Run Docker Image](#setup-and-run-docker-image)
   - [Requirements](#requirements)
+  - [Input Data Format](#input-data-format)
   - [Running Examples](#running-examples)
   - [Tutorial](#tutorial)
   - [Encoding Technique Options](#encoding-technique-options)
@@ -140,6 +141,43 @@ Usually, running the command presented at https://pytorch.org/get-started/locall
 pip install torch --index-url https://download.pytorch.org/whl/cu132
 ```
 If errors occur with third-party packages, you can check the required Python version dependencies (if available); also, as a rule of thumb, it is often helpful to use the second most recent Python version instead of the latest, since development for the latest version is often ongoing.
+
+<a name="input-data-format"></a>
+## Input Data Format
+
+PyPEF requires two inputs: the wild-type sequence as a single-record FASTA file (`-w`/`--wt`) and variant-fitness data as a CSV file (`-i`/`--input`), e.g.:
+
+```
+variant,fitness
+WT,0.0
+L215F,-1.5
+L215F/R219S,-0.85
+```
+
+- **Columns**: the first column holds the variant and the second the fitness value; further columns are ignored. Differently ordered or named columns can be selected with `--variant_key` and `--fitness_key`. The optional `--sequence_key` names a sequence column that is then validated against the wild-type sequence and the listed substitutions.
+- **Column separator**: comma, semicolon and tab are all accepted and detected automatically, so `--sep` (default `;`) usually does not have to be set. PyPEF writes `;`-separated CSV files itself.
+- **Substitution separator**: `--mutation_sep`, by default `/`, e.g. `L215F/R219S` for a double-substituted variant.
+- **Wild type**: a row named `WT` or `WILD_TYPE` denotes the unmutated reference sequence.
+- **Positions** are counted from 1 with respect to the provided wild-type sequence and the given wild-type amino acid must match it, i.e. `L215F` requires an L at position 215 of the FASTA sequence. Otherwise, PyPEF raises
+  ```
+  RuntimeError: Position of amino acids in given sequence does not match the given positions in the input data!
+  ```
+  The wild-type amino acid may also be omitted (`215F` instead of `L215F`); it is then filled in from the wild-type sequence.
+- Rows with a non-numeric fitness value or an unparsable variant are discarded, as are variants with a fitness below `--drop THRESHOLD`. The number of discarded rows is printed.
+
+If your data is numbered differently, e.g. starting at the first residue of a crystallized construct instead of at the start of the provided wild-type sequence, all positions can be shifted by a constant offset (here 25, i.e. `L240F` becomes `L215F`):
+
+```
+pypef shift_pos --input VARIANT-FITNESS_DATA.csv --offset 25
+```
+
+If the substitutions of a variant are separated by something other than `/`, e.g. `L215F,R219S`, either pass `--mutation_sep` to each command or convert the file once to the default style (`;` and `/`):
+
+```
+pypef reformat_csv --input VARIANT-FITNESS_DATA.csv --sep ';' --mutation_sep ','
+```
+
+Both commands write a new file `VARIANT-FITNESS_DATA_new.csv` with the columns `variant;fitness` and require substitutions in the full format including the wild-type amino acid (`L215F`, not `215F`).
 
 <a name="examples"></a>
 ## Running Examples
@@ -293,9 +331,10 @@ After activating the environment you can install required packages after changin
 
 ```
 python3 -m pip install -r requirements.txt
+python3 -m pip install -e .
 ```
 
-Now, after installing required packages, you should be able to directly run pypef in the command-line interface.
+The first command installs the required packages and the second PyPEF itself, which provides the `pypef` command. If you only install the requirements, run PyPEF from the repository root as `python3 run.py` instead of `pypef`.
 
 To run the tutorial after installing required packages, open a Jupyter notebook. If you have installed Anaconda, Jupyter notebook and other commonly used packages for scientific computing and data science should be already installed in Python. If not, you can also install Jupyter via `python3 -m pip install ipython jupyter`. To use the pypef environment as a specified kernel inside the Jupyter notebook, you need to install `ipykernel` and set the kernel name:
 
@@ -493,6 +532,15 @@ pypef hybrid -p PS.fasta --params PLMC
 
 using the plmc parameters.
 
+To score all possible single amino acid substitutions of the wild-type sequence without any variant-fitness data, use `predict_ssm` with DCA parameters (`--params`) or a single PLM (`--plm esm`, `--plm prosst`, or `--plm pmpnn`; ProSST and ProteinMPNN additionally require `--pdb`):
+
+```
+pypef predict_ssm --wt WT_SEQUENCE.fasta --params GREMLIN
+pypef predict_ssm --wt WT_SEQUENCE.fasta --plm prosst --pdb STRUCTURE.pdb
+```
+
+The predicted landscape is written to `SSM_landscape.csv` and plotted as `SSM_landscape.png`.
+
 Other well-performing zero-shot prediction methods with available source code can be obtained from the ProteinGym [repository](https://github.com/OATML-Markslab/ProteinGym) and [website](https://proteingym.org/) that provide a more detailed overview of available methods and achieved performances (as well as many benchmark data sets).
 
 The performance of the GREMLIN model used is shown in the following for predicting single substitution effects (blue), including Hybrid model performances with N_Train = {100, 200, 1000}.
@@ -540,6 +588,15 @@ Third-party dependencies, algorithms, and repositories used within PyPEF are cre
 * **Author / Repository:** [ai4protein/ProSST](https://github.com/ai4protein/ProSST/tree/66a0f16c50022ecf27a4d2a0e390b2ca22a3ff64)
 * **License:** GNU General Public License v3.0 (GPLv3) *(Snapshot commit `66a0f16`)*
 * **Usage:** Integrated for protein structure-sequence representation and embeddings.
+* **Note:** The snapshot commit is pinned deliberately. The code bundled in
+  `pypef/plm/prosst_structure/` was taken from commit `66a0f16`, which was published under GPLv3,
+  and is redistributed here under those terms (that license text is kept alongside the code as
+  `pypef/plm/prosst_structure/LICENSE_prosst_66a0f16`). Upstream ProSST has since relicensed to
+  CC BY-NC-ND 4.0 (`LICENSE.txt` on `main`), which permits neither derivative works nor commercial
+  use and is incompatible with PyPEF's GPLv3, so these files must not be updated from current
+  upstream. The ProSST model weights (`AI4Protein/ProSST-2048`), downloaded from the Hugging Face
+  Hub at runtime rather than shipped with PyPEF, carry no license statement on their model card;
+  check with the ProSST authors before relying on them in a commercial setting.
 
 ### 3. ESM (Evolutionary Scale Modeling)
 * **Author / Repository:** [Meta AI / Evolutionary Scale (facebookresearch/esm)](https://github.com/facebookresearch/esm)
@@ -555,6 +612,21 @@ Third-party dependencies, algorithms, and repositories used within PyPEF are cre
 * **Author / Repository:** [petergroth/kermut](https://github.com/petergroth/kermut) (Groth et al., *Kermut: Composite kernel regression for protein variant effects*, NeurIPS 2024)
 * **License:** MIT License
 * **Usage:** Adapted composite-kernel Gaussian process regression (`pypef/gaussian_process/kermut`), used by `--gauss_opt`.
+
+### 6. PyTorch Scatter
+* **Author / Repository:** [rusty1s/pytorch_scatter](https://github.com/rusty1s/pytorch_scatter) (Matthias Fey)
+* **License:** MIT License
+* **Usage:** Scatter operations used by the ProSST structure quantizer (`pypef/plm/prosst_structure/scatter.py`), avoiding a compiled dependency.
+
+### 7. AAindex
+* **Author / Repository:** [AAindex](https://www.genome.jp/aaindex/) (Kawashima et al., *Nucleic Acids Res.* **36**, D202-D205, 2008), hosted at GenomeNet, Kyoto University Bioinformatics Center
+* **License:** No license or terms of use are published for AAindex itself (neither on the database pages, in `aaindex.doc`, nor in the data files). The indices are numerical values derived from published literature, and every entry cites its original publication; attribution by citation is the expected practice. Note that GenomeNet distributes KEGG, a different database, under separate academic/commercial terms that do not mention AAindex -- commercial users may want to confirm the status of AAindex with the maintainers.
+* **Usage:** The 566 amino acid index files bundled in `pypef/ml/AAindex/`, used by the AAindex-based encoding (`-e aaidx`). Each bundled file retains its description, authors and literature reference.
+
+### 8. EVmutation / EVcouplings
+* **Author / Repository:** [debbiemarkslab/EVmutation](https://github.com/debbiemarkslab/EVmutation) (Thomas Hopf, Marks and Sander labs, Harvard Medical School), superseded by [debbiemarkslab/EVcouplings](https://github.com/debbiemarkslab/EVcouplings)
+* **License:** The EVmutation repository itself states no license; the same module is distributed in the successor package EVcouplings under the MIT License (Copyright (c) 2017 EVcouplings development team).
+* **Usage:** The `CouplingsModel` class (shortened) for reading plmc coupling parameter files (`pypef/dca/plmc_encoding.py`).
 
 
 <a name="Citation"></a>

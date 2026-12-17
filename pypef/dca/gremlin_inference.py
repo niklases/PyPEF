@@ -1,5 +1,8 @@
 # PyPEF - Pythonic Protein Engineering Framework
 # https://github.com/niklases/PyPEF
+# SPDX-FileCopyrightText: Sergey Ovchinnikov <so@fas.harvard.edu>
+# SPDX-FileCopyrightText: 2021-2026 Niklas Siedhoff
+# SPDX-License-Identifier: Beerware AND GPL-3.0-or-later
 
 """
 Code taken from GREMLIN repository available at https://github.com/sokrypton/GREMLIN_CPP/

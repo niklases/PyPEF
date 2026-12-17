@@ -11,6 +11,8 @@ PyPEF – an Integrated Framework for Data-driven Protein Engineering, *Journal 
 LICENSE
 ------
 
+Copyright (C) 2021-2026 Niklas Siedhoff
+
 GNU General Public License v3.0 (GPLv3, https://www.gnu.org/licenses/gpl-3.0.html)
 
 PyPEF is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.

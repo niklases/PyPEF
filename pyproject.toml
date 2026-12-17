@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]  # >= 77 for PEP 639 SPDX license metadata
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -13,7 +13,14 @@ A tool for performing data-driven protein engineering by building, testing, and 
 inferring machine learning models trained on protein variant fitness data.\
 """
 requires-python = ">=3.10"
-license = { text = "CC BY-SA 4.0" }
+license = "GPL-3.0-or-later"
+license-files = [
+    "LICENSE.md",
+    "pypef/plm/pmpnn/LICENSE",                            # ProteinMPNN (MIT)
+    "pypef/gaussian_process/kermut/LICENSE",              # Kermut (MIT)
+    "pypef/plm/prosst_structure/LICENSE_pytorch_scatter", # PyTorch Scatter (MIT)
+    "pypef/plm/prosst_structure/LICENSE_prosst_66a0f16",  # ProSST at snapshot 66a0f16 (GPL-3.0)
+]
 keywords = ["Pythonic Protein Engineering Framework"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -76,6 +83,9 @@ pypef = [
     "plm/pmpnn/vanilla_model_weights/*.pt",
     "plm/pmpnn/soluble_model_weights/*.pt",
     "plm/pmpnn/LICENSE",
+    "plm/prosst_structure/LICENSE_pytorch_scatter",
+    "plm/prosst_structure/LICENSE_prosst_66a0f16",
+    "gaussian_process/kermut/LICENSE",
     "gui/assets/*"
 ]
 
