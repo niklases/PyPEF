@@ -57,11 +57,14 @@ def test_wheel_contents() -> int:
         src = tmp / "src"
         src.mkdir()
 
-        # Copy only pyproject.toml + README + the pypef package.
+        # Copy only pyproject.toml + README + LICENSE + the pypef package.
         # Deliberately NOT copying .git or MANIFEST.in so that only
         # pyproject.toml's package-data governs what ships in the wheel.
+        # LICENSE.md is needed because pyproject.toml lists it under license-files:
+        # a pattern matching nothing makes setuptools warn now and fail from
+        # 2027-02-18 on (the in-package notices come with the package tree).
         shutil.copy(REPO_ROOT / "pyproject.toml", src / "pyproject.toml")
-        for optional in ("README.md", "requirements.txt"):
+        for optional in ("README.md", "requirements.txt", "LICENSE.md"):
             p = REPO_ROOT / optional
             if p.exists():
                 shutil.copy(p, src / optional)

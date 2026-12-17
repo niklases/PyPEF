@@ -79,13 +79,20 @@ on the `.a2m` MSA) needs no LFS files.
 
 ## Tests and lint
 
-Run what CI runs (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+[run_tests.sh](run_tests.sh) (Linux/macOS) and [run_tests.ps1](run_tests.ps1) (Windows) run
+the lint and test steps of CI in the currently active environment, with the right
+`PYTHONPATH` and reproducibility variables already set. Extra pytest arguments are passed
+through, so `./run_tests.sh -k hybrid -x` works. They do not switch conda environments.
+
+Or run the steps by hand (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
 
 ```bash
 # lint: CI fails only on syntax errors and undefined names
 flake8 ./pypef --count --select=E9,F63,F7,F82 --show-source --statistics
 
-# main suite, against the source tree
+# main suite, against the source tree. PYTHONPATH is needed by
+# tests/cli/test_version.py, which runs `python pypef/main.py --version` in a
+# subprocess: that child inherits PYTHONPATH but not pytest's sys.path entries.
 export PYTHONPATH="$PWD"
 python -m pytest tests/ -m "not (pip_specific or requires_gpu or wheel_build)"
 
@@ -179,9 +186,9 @@ in the README. Collected here is what actually breaks runs.
   second, unless `--variant_key` / `--fitness_key` name them; further columns are
   ignored. The column separator defaults to `;` (`--sep`), but the reader retries
   `;`, `,` and tab, so a comma CSV usually needs no flag (`datasets/ANEH` is
-  comma-separated, `datasets/AVGFP` semicolon-separated). Note that `--sep` is only
-  forwarded by `mklsts`; `mkps`, `encode` and `directevo --usecsv` call `drop_rows`
-  without it and rely on that detection. Substitutions within one
+  comma-separated, `datasets/AVGFP` semicolon-separated). Note that `--sep` is forwarded by
+  `mklsts`, `reformat_csv` and `shift_pos`, while `mkps`, `encode` and
+  `directevo --usecsv` call `drop_rows` without it and rely on that detection. Substitutions within one
   variant are joined by `/` (`--mutation_sep`), e.g. `L215F/R219S`. The unmutated
   reference row is named `WT` or `WILD_TYPE`. The wild-type residue may be omitted
   (`215F` for `L215F`); PyPEF fills it in from the `--wt` sequence.
@@ -193,11 +200,14 @@ in the README. Collected here is what actually breaks runs.
   - `pypef shift_pos --input data.csv --offset 25` subtracts 25 from every position
     (construct numbered from a different start, cleaved signal peptide, missing
     initiator Met, ...),
-  - `pypef reformat_csv --input data.csv --sep , --mutation_sep ,` rewrites separators
-    to the default `;` / `/` (identical to `shift_pos --offset 0`).
+  - `pypef reformat_csv --input data.csv --sep ';' --mutation_sep ','` rewrites
+    separators to the default `;` / `/` (identical to `shift_pos --offset 0`). The two
+    separators must differ: with `--sep , --mutation_sep ,` a row like
+    `L215F,R219S,-0.85` has three fields and pandas raises a ParserError.
 
     Both write `<input>_new.csv` with the columns `variant;fitness`, and both require
-    the full `L215F` form (a bare `215F` is misparsed).
+    the full `L215F` form (a bare `215F` is misparsed); `WT` / `WILD_TYPE` rows are
+    passed through unchanged.
 - Rows with a non-numeric fitness, a fitness below `--drop THRESHOLD`, or an
   unparsable variant are dropped; the count is logged. A dataset that silently
   shrinks is almost always a wrong `--mutation_sep`.
@@ -288,8 +298,9 @@ compare Spearman values across machines or torch versions.
 - When you add a CLI flag, also cover it in the GUI (`pypef/gui/qt_window.py`) if it is
   user-facing, and add it to the CLI smoke-test scripts where it makes sense.
 - Bundled third-party code (ProteinMPNN, ProSST, Kermut, PyTorch Scatter, EVmutation)
-  and data (the 566 AAindex files) keep their license. See the Licenses section of the README. Every source file carries
-  `SPDX-License-Identifier`; use the upstream license for vendored code and
+  and data (the 566 AAindex files) keep their license. See the Licenses section of the README. Every source file except
+  `dca/plmc_encoding.py` carries `SPDX-License-Identifier` (its `CouplingsModel` comes
+  from EVmutation, which publishes no license -- see README section 8); use the upstream license for vendored code and
   `GPL-3.0-or-later` for PyPEF's own, and ship the upstream notice (as
   `pypef/plm/pmpnn/LICENSE` and `pypef/gaussian_process/kermut/LICENSE` do) when the
   license requires it, wiring it into `package-data`, `license-files`, `MANIFEST.in`
@@ -300,6 +311,10 @@ compare Spearman values across machines or torch versions.
   GPL-3.0; ProSST has since relicensed to CC BY-NC-ND 4.0 (`LICENSE.txt` on `main`),
   which forbids derivative works and commercial use and cannot be combined with
   PyPEF's GPLv3. The snapshot commit pinned in the README is therefore load-bearing.
+  Those three files are tagged `GPL-3.0-or-later`, not `GPL-3.0-only`: the snapshot
+  ships the bare GPLv3 text and specifies no version in its sources, and GPLv3
+  section 14 lets the recipient choose any published version in that case. Tagging
+  them `-only` would also contradict the distribution's `GPL-3.0-or-later`.
 
 ## Git
 

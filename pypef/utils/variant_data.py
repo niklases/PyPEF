@@ -602,6 +602,11 @@ def read_csv_and_shift_pos_ints(
     new_col = []
 
     for variant in column_1:
+        # The unmutated reference row carries no position to shift; keep it as it is
+        # (mklsts and drop_rows accept 'WT' and 'WILD_TYPE' for it as well)
+        if str(variant).strip().lower() in ('wt', 'wild_type'):
+            new_col.append(variant)
+            continue
         if substitution_sep in variant:
             split_vars_list = []
             splitted_var = variant.split(substitution_sep)

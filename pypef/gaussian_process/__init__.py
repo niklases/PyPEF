@@ -8,7 +8,9 @@ Compatibility shim applied before gpytorch/linear_operator are imported.
 
 All gpytorch imports of PyPEF live in this subpackage, and a package's __init__
 runs before any of its submodules, so this is the single place where the shim
-has to be installed.
+has to be installed. It only covers PyPEF's own import paths, though: code that
+imports gpytorch or linear_operator itself has to import this package first,
+which is what tests/conftest.py does for the test suite.
 
 torch 2.16 removed torch.jit.script (2.15 only deprecated it), while
 linear_operator (<= 0.6.1, imported by gpytorch) still decorates two helper

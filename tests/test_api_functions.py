@@ -34,6 +34,9 @@ torch.backends.cudnn.deterministic = True
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
 from sklearn.model_selection import train_test_split
+# Import a pypef subpackage before gpytorch: pypef.gaussian_process installs the
+# torch.jit.script shim that gpytorch/linear_operator need on torch >= 2.16
+import pypef.gaussian_process  # noqa: F401
 import gpytorch
 import pytest
 import hashlib

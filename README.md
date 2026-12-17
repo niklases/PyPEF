@@ -154,7 +154,7 @@ L215F,-1.5
 L215F/R219S,-0.85
 ```
 
-- **Columns**: the first column holds the variant and the second the fitness value; further columns are ignored. Differently ordered or named columns can be selected with `--variant_key` and `--fitness_key`. The optional `--sequence_key` names a sequence column that is then validated against the wild-type sequence and the listed substitutions.
+- **Columns**: the first column holds the variant and the second the fitness value; further columns are ignored. Differently ordered or named columns can be selected with `--variant_key` and `--fitness_key`. The optional `--sequence_key` (for `mklsts` only) names a sequence column that is then validated against the wild-type sequence and the listed substitutions.
 - **Column separator**: comma, semicolon and tab are all accepted and detected automatically, so `--sep` (default `;`) usually does not have to be set. PyPEF writes `;`-separated CSV files itself.
 - **Substitution separator**: `--mutation_sep`, by default `/`, e.g. `L215F/R219S` for a double-substituted variant.
 - **Wild type**: a row named `WT` or `WILD_TYPE` denotes the unmutated reference sequence.
