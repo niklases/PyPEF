@@ -4,9 +4,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """
-Compatibility shim applied before transformers builds an attention mask.
+Compatibility shims applied before transformers loads or runs a model.
 
-transformers >= 5 asks torch on every mask build whether a CUDA graph capture is
+Hub kernels: transformers >= 5 depends on the `kernels` package and, when it is
+installed, defaults to use_kernels=True in from_pretrained. model.train() then
+re-kernelizes for training and swaps layers such as ESM's rotary embedding for
+compiled kernels downloaded from the Hugging Face Hub (kernels-community/rotary).
+Each of these loads asks the Hub whether the publisher is trusted; when that request
+fails (rate limit without HF_TOKEN, no network), `kernels` raises a ValueError and PLM
+training aborts. The swapped kernels also make training numerics depend on Hub access.
+PyPEF therefore defaults USE_HUB_KERNELS to NO; setting USE_HUB_KERNELS=YES in the
+environment opts back in.
+
+CUDA capture query: transformers >= 5 asks torch on every mask build whether a CUDA graph capture is
 underway (masking_utils.sdpa_mask -> is_tracing -> is_cuda_stream_capturing).
 torch.cuda.is_current_stream_capturing calls into the CUDA runtime without checking
 torch.cuda.is_available() first. With a CUDA-built wheel (what requirements.txt
@@ -16,10 +26,16 @@ process. Since no capture can be underway when CUDA is unavailable, answering Fa
 without entering the C call is correct as well as safe.
 """
 
+import os
+
 import torch
 
 import logging
 logger = logging.getLogger('pypef.plm')
+
+# Read by transformers at call time (integrations/hub_kernels._kernels_enabled), so
+# setting it here, before any model is loaded, suffices. An explicit user value wins.
+os.environ.setdefault('USE_HUB_KERNELS', 'NO')
 
 
 def _no_capture_possible() -> bool:
