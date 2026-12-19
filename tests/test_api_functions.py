@@ -65,7 +65,7 @@ from pypef.gaussian_process.kermut.gp.instantiate_gp import instantiate_gp
 from pypef.gaussian_process.kermut.gp.optimize_gp import optimize_gp
 from pypef.gaussian_process.kermut.gp.predict import predict
 
-os.environ["TQDM_DISABLE"] = "0"  # "0": show tqdm progress bars, "1": disable progress bars
+os.environ.setdefault("TQDM_DISABLE", "0")  # "0": show tqdm progress bars, "1": disable progress bars.
 LOGGING = False
 if LOGGING:
     import logging

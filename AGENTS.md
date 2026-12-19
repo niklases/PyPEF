@@ -248,6 +248,20 @@ of the wild type without a CSV. It takes **exactly one** scoring model, so
 `--plm esm+prosst` raises `ValueError: SSM prediction requires a single model (DCA,
 ESM, ProSST or PMPNN), ...`; combinations are for hybrid training only.
 
+`pypef hybrid directevo -m <MODEL> --params <PARAMS> --wt ...` runs in-silico evolution
+with any pickled hybrid model, PLM components included: the PLMs come out of the pickle
+(pretrained weights reloaded, LoRA adapter applied, ProSST's structure tokens stored),
+and the log line `Running hybrid prediction with: ['y_dca', 'y_ridge', 'ESM_base']`
+names the components in use. Two consequences:
+
+- `--params` is required and must be the parameters the model was trained with, because
+  every proposed variant is DCA-encoded for the supervised component.
+- `--plm` and `--pdb` are accepted by the usage line but **ignored** here (they never
+  reach `DirectedEvolution`). They neither have to match the model nor can they add a
+  PLM to a DCA-only model; a ProSST model runs without `--pdb`.
+
+It writes `<MODEL>_DE_trajectories.png` and `EvoTraj/Trajectories.csv`.
+
 ### Minimal chain for a fresh dataset
 
 ```bash

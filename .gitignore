@@ -390,6 +390,7 @@ datasets/ANEH/Predictions_Hybrid_37_ANEH_variants_prediction_set.txt
 datasets/ANEH/Predictions_Hybrid_ProSST_37_ANEH_variants_prediction_set.txt
 datasets/ANEH/Predictions_PLM_ESM_37_ANEH_variants_prediction_set.txt
 datasets/ANEH/Predictions_PLM_PROSST_37_ANEH_variants_prediction_set.txt
+datasets/ANEH/DCA_Hybrid_Model_Performance_PLM_ESM.png
 
 datasets/AVGFP/apc.png
 datasets/AVGFP/avGFP_aaidx_encoded.csv

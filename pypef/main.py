@@ -169,7 +169,7 @@ Usage:
                                           [--ddiverse] [--tdiverse] [--qdiverse] [--negative]
         [--threads THREADS] [--seed SEED]
     pypef hybrid directevo --wt WT_FASTA --params PARAM_FILE
-        [--model MODEL] [--plm PLM] [--llm LLM] [--pdb PDB_FILE]
+        [--model MODEL]
         [--input CSV_FILE] [--numiter NUM_ITER]
         [--numtraj NUM_TRAJ] [--temp TEMPERATURE]
         [--negative] [--usecsv] [--csvaa] [--drop THRESHOLD]

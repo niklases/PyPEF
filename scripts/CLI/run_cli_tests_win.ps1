@@ -819,7 +819,7 @@ Write-Host
 pypef hybrid directevo -m HYBRIDGREMLINESM -w P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
-pypef hybrid directevo -m HYBRIDGREMLINPROSST -w P42212_F64L.fasta --params GREMLIN --pdb GFP_AEQVI.pdb
+pypef hybrid directevo -m HYBRIDGREMLINPROSST -w P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
 
@@ -907,7 +907,7 @@ Write-Host
 pypef hybrid -m HYBRIDGREMLINPMPNN --ps avGFP_prediction_set.fasta --params GREMLIN --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb
 ExitOnExitCode
 Write-Host
-pypef hybrid directevo -m HYBRIDGREMLINPMPNN -w P42212_F64L.fasta --params GREMLIN --pdb GFP_AEQVI.pdb
+pypef hybrid directevo -m HYBRIDGREMLINPMPNN -w P42212_F64L.fasta --params GREMLIN
 ExitOnExitCode
 Write-Host
 # Combined multi-PLM GP together with PMPNN = the library default configuration

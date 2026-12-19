@@ -596,7 +596,7 @@ echo
 
 $pypef hybrid directevo -m HYBRIDGREMLINESM -w P42212_F64L.fasta --params GREMLIN
 echo
-$pypef hybrid directevo -m HYBRIDGREMLINPROSST -w P42212_F64L.fasta --params GREMLIN --pdb GFP_AEQVI.pdb
+$pypef hybrid directevo -m HYBRIDGREMLINPROSST -w P42212_F64L.fasta --params GREMLIN
 echo
 
 # Takes long.. better delete 7 out of the 8 recomb txt files
@@ -659,7 +659,7 @@ $pypef hybrid -m HYBRIDGREMLINPMPNN --ts TS.fasl --params GREMLIN --wt P42212_F6
 echo
 $pypef hybrid -m HYBRIDGREMLINPMPNN --ps avGFP_prediction_set.fasta --params GREMLIN --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb
 echo
-$pypef hybrid directevo -m HYBRIDGREMLINPMPNN -w P42212_F64L.fasta --params GREMLIN --pdb GFP_AEQVI.pdb
+$pypef hybrid directevo -m HYBRIDGREMLINPMPNN -w P42212_F64L.fasta --params GREMLIN
 echo
 # Combined multi-PLM GP together with PMPNN = the library default configuration
 # (gauss_comb_plm_emb + gp_comb_all_zero_shot + PMPNN), and its model round trip
