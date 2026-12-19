@@ -222,6 +222,7 @@ in the README. Collected here is what actually breaks runs.
 | `mkps --drecomb` / `--ddiverse` / ... | one folder per level, `Recomb_Double_Split/`, `Diverse_Double_Split/`, ..., predicted with `--pmult` |
 | `encode` | the encoded CSV that `ml`/`hybrid` `low_n` and `extrapolation` consume |
 | `param_inference --msa ...` | `Pickles/GREMLIN`, referred to afterwards as `--params GREMLIN` |
+| `predict_ssm` | `SSM_landscape.png` (heatmap) and `SSM_landscape.csv` (one row per variant: `Variant`, `Sequence`, `Variant_Score`) |
 
 Modeling runs add `Pickles/<MODEL>`, `Model_Results.txt`, plots, and, for `--ps` / `--pmult`
 runs, `Predictions_<model>_<prediction set>.txt`.
@@ -239,6 +240,13 @@ runs, `Predictions_<model>_<prediction set>.txt`.
 Zero-shot scoring (`--ts` / `--ps` with `--plm`, or `predict_ssm`) needs no learning
 set and no DCA parameters. Supervised hybrid training with a PLM but *without* DCA
 parameters is a known limitation, see [Quick CLI checks](#quick-cli-checks).
+
+For a dataset with no measured variants at all, the whole route is
+`pypef predict_ssm --wt my_wt.fasta --plm esm` (add `--pdb` for `prosst` / `pmpnn`,
+or score with DCA instead via `--params GREMLIN`): it scores every single substitution
+of the wild type without a CSV. It takes **exactly one** scoring model, so
+`--plm esm+prosst` raises `ValueError: SSM prediction requires a single model (DCA,
+ESM, ProSST or PMPNN), ...`; combinations are for hybrid training only.
 
 ### Minimal chain for a fresh dataset
 
@@ -293,6 +301,14 @@ compare Spearman values across machines or torch versions.
   constant `False` when CUDA is unavailable. Don't remove it or move it behind the
   transformers calls: with a CUDA build of torch and no usable NVIDIA driver, the
   original call kills the process on Windows (access violation, not catchable).
+- `pypef/plm/__init__.py` also defaults `USE_HUB_KERNELS` to `NO`. transformers >= 5
+  otherwise kernelizes models with kernels downloaded from the Hugging Face Hub (e.g.
+  `kernels-community/rotary` for ESM, fetched again when `model.train()` switches
+  mode). Every such load asks the Hub whether the publisher is trusted, so a rate limit
+  or a missing network aborts PLM training with "could not verify publisher trust
+  status", and training numerics depend on Hub access. `USE_HUB_KERNELS=YES` opts back
+  in. transformers reads the variable at call time, so the default must be set before
+  the first model load; `tests/test_hub_kernels_disabled.py` covers both cases.
 - The `--extra-index-url` in `requirements.txt` decides whether CI tests a CPU or a CUDA
   build of torch. pip takes the highest version across PyPI and that index, so an
   outdated index silently gives Windows the CPU build. Check the `torch-...` version in
