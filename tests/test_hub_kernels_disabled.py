@@ -10,6 +10,11 @@ with "could not verify publisher trust status" whenever the Hub request fails.
 
 Each case runs in a fresh interpreter, because the default is applied at import time
 and the test process may already have imported pypef.plm.
+
+transformers' `_kernels_enabled` is private and changed form: up to 5.20 (the last
+release for Python 3.10) it is a bool computed when hub_kernels is imported, later a
+function reading the variable at call time. Both are handled below. (5.20 defaults to
+use_kernels=False in from_pretrained anyway, so it never fetched the rotary kernel.)
 """
 
 import os
@@ -22,8 +27,10 @@ pytest.importorskip('transformers.integrations.hub_kernels')
 
 _CHECK = (
     'import pypef.plm, os; '
-    'from transformers.integrations.hub_kernels import _kernels_enabled; '
-    'print(os.environ["USE_HUB_KERNELS"], _kernels_enabled())'
+    'from transformers.integrations import hub_kernels; '
+    'enabled = hub_kernels._kernels_enabled; '
+    'enabled = enabled() if callable(enabled) else enabled; '
+    'print(os.environ["USE_HUB_KERNELS"], enabled)'
 )
 
 
@@ -35,7 +42,8 @@ def _run(env_value):
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env['PYTHONPATH'] = os.pathsep.join(filter(None, [repo_root, env.get('PYTHONPATH')]))
     out = subprocess.run([sys.executable, '-c', _CHECK], env=env, capture_output=True,
-                         text=True, check=True, timeout=300)
+                         text=True, timeout=300)
+    assert out.returncode == 0, out.stderr
     return out.stdout.strip().splitlines()[-1]
 
 
