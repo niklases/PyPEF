@@ -624,15 +624,25 @@ echo
 # LoRA-based supervised PLM fine-tuning (--lora)
 $pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm esm --lora
 echo
+# Directed evolution with the LoRA-tuned model. The adapter weights travel in the pickle,
+# so no --plm here; must follow its training directly, as later runs overwrite the pickle.
+$pypef hybrid directevo -m HYBRIDGREMLINESM -w P42212_F64L.fasta --params GREMLIN
+echo
 $pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm prosst --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb --lora
 echo
 # Gaussian-process (GP) optimization as an alternative to LoRA tuning (--gauss_opt, requires --wt and --pdb)
 $pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm esm --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb --gauss_opt
 echo
+# Directed evolution with the GP-tuned model: the GP embeds every proposed variant itself
+$pypef hybrid directevo -m HYBRIDGREMLINESM -w P42212_F64L.fasta --params GREMLIN
+echo
 $pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm prosst --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb --gauss_opt
 echo
 # Combined multi-PLM GP over both PLM embeddings (--gauss_comb, requires --gauss_opt and two PLMs)
 $pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm esm+prosst --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb --gauss_opt --gauss_comb
+echo
+# ... and directed evolution over all six components (DCA, two PLM zero-shots, two PLM GPs, combined GP)
+$pypef hybrid directevo -m HYBRIDGREMLINESMPROSST -w P42212_F64L.fasta --params GREMLIN
 echo
 $pypef hybrid --ls LS.fasl --ts TS.fasl --params GREMLIN --plm esm+prosst+pmpnn --wt P42212_F64L.fasta --pdb GFP_AEQVI.pdb --gauss_opt
 echo
