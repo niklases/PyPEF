@@ -9,6 +9,7 @@ adjustText
 scikit-learn
 biopython
 biotite
+flake8
 schema
 pathos
 peft
