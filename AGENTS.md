@@ -356,8 +356,27 @@ compare Spearman values across machines or torch versions.
 
 ## Git
 
-- `main` is the default (release) branch. Release builds are triggered by `v*` tags
-  (`.github/workflows/release.yml`).
+- `main` is the default (release) branch. The PyPI release
+  (`.github/workflows/release.yml`) runs on `release: types: [published]`, i.e. when a
+  GitHub Release is **published** -- not when a `v*` tag is pushed. A tag on its own
+  builds nothing; create or pick the tag in the GitHub Release form (target `main`).
+  Publishing uploads an sdist and a wheel built from the tagged commit to PyPI via OIDC,
+  and PyPI refuses a second upload of the same version, so check `__version__` in
+  [pypef/\_\_init\_\_.py](pypef/__init__.py) first. Saving a draft release triggers
+  nothing.
+- Branching for new work: `develop` is the integration branch, and each piece of work
+  gets its own `feature/<name>` branch off `develop` (e.g. `feature/plm_only_hybrid`),
+  merged back into `develop`. `main` only ever receives `develop` at release time.
+  Don't commit to `main` or `develop` directly; branch first. Note that a branch named
+  `develop` and branches named `develop/<name>` cannot coexist -- git stores refs as
+  paths, so `refs/heads/develop` cannot be both a file and a directory. Hence
+  `feature/<name>`, not `develop/<name>`. Older branches (`dev-0.5.1`, `dev-0.4.4`,
+  `pmpnn`) predate this convention.
+- Merging `develop` into `main` fast-forwards when `main` has not moved
+  (`git merge --ff-only develop`), which keeps the individual commits and adds no merge
+  commit. GitHub's merge button cannot do this: "Create a merge commit" adds one,
+  "Squash and merge" collapses the branch into a single commit, and "Rebase and merge"
+  rewrites every SHA so the branches diverge afterwards.
 - Don't commit generated outputs: `Pickles/`, `model_saves/`, encoded CSVs, plots,
   ProteinGym downloads, `build/`, `*.egg-info/`, or logs such as `scripts/CLI/log.txt`.
 - Don't modify or delete the git-lfs files under `datasets/` unless asked (see
