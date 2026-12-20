@@ -323,6 +323,15 @@ compare Spearman values across machines or torch versions.
   status", and training numerics depend on Hub access. `USE_HUB_KERNELS=YES` opts back
   in. transformers reads the variable at call time, so the default must be set before
   the first model load; `tests/test_hub_kernels_disabled.py` covers both cases.
+- torch 2.16 removed `torch.jit.script`, which linear_operator (gpytorch), torch_geometric
+  (ProSST's structure encoder) and ProSST's remote `modeling_prosst.py` still call at
+  import time. `pypef/utils/torch_compat.py` restores it as a no-op; the package
+  `__init__` of `pypef.plm` and `pypef.gaussian_process` install it, so any import
+  path into those subpackages is covered. A new subpackage that reaches one of these
+  libraries must install it too. Code outside PyPEF needs it first as well: the
+  Dockerfile inlines it before preloading ProSST. `tests/conftest.py` installs it
+  for the whole suite, so only the subprocess checks in
+  `tests/test_torch_jit_script_shim.py` notice a missing one.
 - The `--extra-index-url` in `requirements.txt` decides whether CI tests a CPU or a CUDA
   build of torch. pip takes the highest version across PyPI and that index, so an
   outdated index silently gives Windows the CPU build. Check the `torch-...` version in
