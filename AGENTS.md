@@ -373,10 +373,10 @@ compare Spearman values across machines or torch versions.
   and PyPI refuses a second upload of the same version, so check `__version__` in
   [pypef/\_\_init\_\_.py](pypef/__init__.py) first. Saving a draft release triggers
   nothing.
-- Branching for new work: `develop` is the integration branch, and each piece of work
-  gets its own `feature/<name>` branch off `develop` (e.g. `feature/plm_only_hybrid`),
-  merged back into `develop`. `main` only ever receives `develop` at release time.
-  Don't commit to `main` or `develop` directly; branch first. Note that a branch named
+- Branching for new work: `develop` is the integration branch. Small changes (CI, docs,
+  single fixes) may go directly to `develop`; larger work gets its own `feature/<name>`
+  branch off `develop` (e.g. `feature/plm_only_hybrid`), merged back into `develop`.
+  `main` only ever receives `develop`; don't commit to `main` directly. Note that a branch named
   `develop` and branches named `develop/<name>` cannot coexist -- git stores refs as
   paths, so `refs/heads/develop` cannot be both a file and a directory. Hence
   `feature/<name>`, not `develop/<name>`. Older branches (`dev-0.5.1`, `dev-0.4.4`,
