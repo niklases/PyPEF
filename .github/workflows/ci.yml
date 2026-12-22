@@ -180,9 +180,11 @@ jobs:
     - name: Smoke test the image offline
       run: |
         mkdir "$RUNNER_TEMP/aneh"
-        cp datasets/ANEH/{Sequence_WT_ANEH.fasta,TS.fasl,AF-Q9UR30-F1-model_v4.pdb} "$RUNNER_TEMP/aneh"
+        cp datasets/ANEH/{Sequence_WT_ANEH.fasta,37_ANEH_variants.csv,AF-Q9UR30-F1-model_v4.pdb} "$RUNNER_TEMP/aneh"
         run() { docker run --rm --network none -e TQDM_DISABLE=1 -v "$RUNNER_TEMP/aneh:/work" -w /work pypef:ci "$@"; }
         run python /app/run.py --version
         run python -c "import sys; sys.path.insert(0, '/app'); import pypef.gaussian_process, gpytorch"
+        # LS.fasl/TS.fasl are not tracked in git, so create them here
+        run python /app/run.py mklsts --wt Sequence_WT_ANEH.fasta --input 37_ANEH_variants.csv
         run python /app/run.py hybrid --ts TS.fasl --plm esm --wt Sequence_WT_ANEH.fasta
         run python /app/run.py hybrid --ts TS.fasl --plm prosst --wt Sequence_WT_ANEH.fasta --pdb AF-Q9UR30-F1-model_v4.pdb

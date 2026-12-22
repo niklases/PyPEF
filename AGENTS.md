@@ -10,6 +10,7 @@ User-facing docs live in [README.md](README.md). This file covers how to work on
   - `pypef` → `pypef.main:run_main`, a docopt-based CLI. The usage docstring at the top of
     [pypef/main.py](pypef/main.py) **is** the argument parser: when you add or rename a
     flag, update that docstring.
+  - `python -m pypef` → [pypef/\_\_main\_\_.py](pypef/__main__.py), which calls the same `run_main`.
   - `pypef-gui` / `pypef-gui-cli` → `pypef.gui.qt_window:run_app` (PySide6, optional extra `[gui]`).
 - The version is set in [pypef/\_\_init\_\_.py](pypef/__init__.py) (`__version__`) and
   read dynamically by setuptools.
