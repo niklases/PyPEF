@@ -25,6 +25,34 @@ import logging
 logger = logging.getLogger('pypef.plm.utils')
 
 
+# Hugging Face Hub revisions (commit hashes) of the pretrained PLMs that PyPEF loads
+# by default. Pinned for two reasons:
+#   - ProSST is loaded with trust_remote_code=True, i.e. its modeling code is executed
+#     from the Hub. A pin fixes the code (and the weights) to the reviewed revision
+#     instead of whatever the repository's main branch points to at run time.
+#   - Reproducibility: the golden zero-shot values of the test suite and the published
+#     ProteinGym benchmarks refer to these revisions.
+# An explicit revision= argument always wins, so other revisions stay loadable. Models
+# that are not listed here (e.g. other ESM sizes) resolve to the Hub's main branch as
+# before. The Dockerfile preloads these same revisions into the image's cache; keep
+# both in sync (tests/test_plm_revisions.py).
+PINNED_REVISIONS = {
+    'AI4Protein/ProSST-2048': 'e94ffee7846d7f55c1bf5efa8ec7372a336ac4b8',
+    'facebook/esm2_t33_650M_UR50D': '08e4846e537177426273712802403f7ba8261b6c',
+    'facebook/esm1v_t33_650M_UR90S_3': '0b00fd112e63f6b5e70a9cd8484d4e660312ce70',
+}
+
+
+def resolve_revision(model_name: str, revision: str | None = None) -> str | None:
+    """
+    Revision to load `model_name` at: an explicitly requested one, else the pinned
+    default of PINNED_REVISIONS, else None (the Hub's main branch).
+    """
+    if revision is not None:
+        return revision
+    return PINNED_REVISIONS.get(model_name)
+
+
 warn_counter = 0
 
 
@@ -358,25 +386,33 @@ def get_default_cache_dir():
         return os.path.expanduser("~/.cache/huggingface/hub")
 
 
-def is_model_cached(repo_id: str, cache_dir: str):
+def is_model_cached(repo_id: str, cache_dir: str, revision: str | None = None):
     """
     Check if the required model and tokenizer files are cached locally.
+
+    With a revision (a commit hash), its snapshot directory is looked up directly:
+    downloading a pinned revision does not write refs/main, so a cache that holds
+    only the pinned snapshot must still count as cached (else PyPEF would go online
+    on every run, and fail without network, e.g. inside the Docker image).
+    Without a revision, refs/main decides, as before.
     """
     snapshot_dir = None
     ref_file = None
     if os.path.isdir(cache_dir):
-        ref_file = os.path.join(
-            cache_dir, f'models--{repo_id.replace("/", "--")}', 'refs', 'main'
-        )
+        repo_dir = os.path.join(cache_dir, f'models--{repo_id.replace("/", "--")}')
+        ref_file = os.path.join(repo_dir, 'refs', 'main')
+        if revision is not None:
+            snapshot_dir = os.path.join(repo_dir, 'snapshots', revision)
+            if os.path.isdir(snapshot_dir):
+                return True, snapshot_dir, ref_file
+            return False, None, ref_file
         if os.path.isfile(ref_file):
             with open(ref_file, 'r') as fh:
                 t = fh.readlines()  # Getting hash contents
             ref = t[0].strip()
         else:
             return False, snapshot_dir, ref_file
-        snapshot_dir = os.path.join(
-            cache_dir, f'models--{repo_id.replace("/", "--")}', 'snapshots', ref
-        )
+        snapshot_dir = os.path.join(repo_dir, 'snapshots', ref)
         if os.path.isdir(snapshot_dir):
             return True, snapshot_dir, ref_file
         else:
@@ -407,9 +443,14 @@ def load_model_and_tokenizer(
 
     hf_token = os.environ.get("HF_TOKEN", None)
 
+    # Pinned default revision of this model, unless the caller asked for one
+    revision = resolve_revision(model_name, revision)
+    if revision is not None:
+        logger.info(f"Loading {model_name} at revision {revision}...")
+
     # Check if model is cached locally
     # Note: Even if exists=True, Windows symlinks might be broken pointers
-    exists, snapshot_dir, _ = is_model_cached(model_name, cache_dir)
+    exists, snapshot_dir, _ = is_model_cached(model_name, cache_dir, revision=revision)
     if exists:
         logger.info(f"Model snapshot extists at {snapshot_dir}...")
     is_windows = platform.system().lower() == "windows"
@@ -516,6 +557,7 @@ def load_model_and_tokenizer(
                 repo_id=model_name,
                 filename="model.safetensors",
                 cache_dir=cache_dir,
+                revision=revision,  # same (pinned) revision as the model above
                 local_files_only=True
             )
             

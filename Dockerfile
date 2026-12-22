@@ -21,16 +21,23 @@ RUN pip install --upgrade pip && \
 # installs a no-op fallback (pypef/utils/torch_compat.py), but pypef/ is copied only
 # below, to keep this ~10 GB layer cached across code changes, so the same fallback
 # is inlined here.
+# The revisions are the ones pinned in pypef/plm/utils.py (PINNED_REVISIONS), so that
+# the image caches exactly what PyPEF loads and runs offline; keep both in sync
+# (tests/test_plm_revisions.py). ProSST's modeling code is executed from the Hub
+# (trust_remote_code=True), so pinning it also fixes which code the image contains.
+ARG PROSST_REVISION=e94ffee7846d7f55c1bf5efa8ec7372a336ac4b8
+ARG ESM2_REVISION=08e4846e537177426273712802403f7ba8261b6c
+ARG ESM1V_REVISION=0b00fd112e63f6b5e70a9cd8484d4e660312ce70
 RUN python -c "import torch; \
     hasattr(torch.jit, 'script') or setattr(torch.jit, 'script', \
         lambda obj=None, *args, **kwargs: obj if callable(obj) else (lambda func: func)); \
     from transformers import AutoModel, AutoModelForMaskedLM, AutoTokenizer; \
-    AutoModelForMaskedLM.from_pretrained('AI4Protein/ProSST-2048', trust_remote_code=True); \
-    AutoTokenizer.from_pretrained('AI4Protein/ProSST-2048', trust_remote_code=True); \
-    AutoModelForMaskedLM.from_pretrained('facebook/esm2_t33_650M_UR50D'); \
-    AutoTokenizer.from_pretrained('facebook/esm2_t33_650M_UR50D'); \
-    AutoModelForMaskedLM.from_pretrained('facebook/esm1v_t33_650M_UR90S_3'); \
-    AutoTokenizer.from_pretrained('facebook/esm1v_t33_650M_UR90S_3')"
+    AutoModelForMaskedLM.from_pretrained('AI4Protein/ProSST-2048', trust_remote_code=True, revision='$PROSST_REVISION'); \
+    AutoTokenizer.from_pretrained('AI4Protein/ProSST-2048', trust_remote_code=True, revision='$PROSST_REVISION'); \
+    AutoModelForMaskedLM.from_pretrained('facebook/esm2_t33_650M_UR50D', revision='$ESM2_REVISION'); \
+    AutoTokenizer.from_pretrained('facebook/esm2_t33_650M_UR50D', revision='$ESM2_REVISION'); \
+    AutoModelForMaskedLM.from_pretrained('facebook/esm1v_t33_650M_UR90S_3', revision='$ESM1V_REVISION'); \
+    AutoTokenizer.from_pretrained('facebook/esm1v_t33_650M_UR90S_3', revision='$ESM1V_REVISION')"
 
 # Copy application code after pip install
 COPY run.py /app/

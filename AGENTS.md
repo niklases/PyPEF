@@ -333,6 +333,17 @@ compare Spearman values across machines or torch versions.
   Dockerfile inlines it before preloading ProSST. `tests/conftest.py` installs it
   for the whole suite, so only the subprocess checks in
   `tests/test_torch_jit_script_shim.py` notice a missing one.
+- The pretrained PLMs are loaded at pinned Hugging Face revisions: `PINNED_REVISIONS`
+  in [pypef/plm/utils.py](pypef/plm/utils.py) maps ProSST-2048, ESM2-650M and ESM1v-3
+  to a commit hash, and `load_model_and_tokenizer` applies it unless the caller passes
+  an explicit `revision=`. ProSST runs remote code (`trust_remote_code=True`), so the
+  pin also fixes which code is executed, and the golden zero-shot values refer to these
+  weights. The Dockerfile preloads the same hashes via `ARG *_REVISION`; keep both in
+  step, which `tests/test_plm_revisions.py` checks. Note that downloading a pinned
+  revision does not write `refs/main`, so `is_model_cached` takes the revision and
+  looks up `snapshots/<hash>` directly -- without that, every run would go online and
+  the offline Docker image would fail. Bump a hash only deliberately: it changes model
+  outputs, hence the golden values.
 - The `--extra-index-url` in `requirements.txt` decides whether CI tests a CPU or a CUDA
   build of torch. pip takes the highest version across PyPI and that index, so an
   outdated index silently gives Windows the CPU build. Check the `torch-...` version in
